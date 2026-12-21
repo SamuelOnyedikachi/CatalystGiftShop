@@ -1,0 +1,17 @@
+# Catalyst Gift Shop roadmap
+- [x] Stage 1: Storefront (home, categories, search, product, cart, support) with sample products, Telegram theme
+- [x] Stage 2: Database + image storage, products from DB, Telegram initData validation on server
+- [ ] Stage 3: Checkout, server-priced orders, idempotent order numbers, order history/tracking
+- [ ] Stage 4: Manual payment (instructions + reference), online payment placeholder
+- [ ] Stage 5: Admin Telegram bot (products, orders, payment verification, status, notifications, alerts) — needs bot token from BotFather
+- [x] Add owner-provided Paystack hosted payment link to cart; keep verification manual
+- [x] Tell customers delivery tracking links are sent directly by the shop
+- [x] Add delivery form before payment with international country selection, destination-specific address requirements and delivery details sent to the shop
+- [x] Show all 88 visible products on the home page
+- [ ] Owner-only website photo uploads and galleries implemented; live upload verification waits for owner sign-in and explicit account authorisation
+- [x] Compare all destination fields with current postal metadata, improve formatted addresses, postal normalisation and country labels
+- [ ] Actual delivery coverage and courier-specific requirements await supplier/carrier details
+- [ ] Manual WhatsApp tracking-link composer implemented; owner verification waits for authorised owner sign-in
+- [x] Customs/tax ID fields for countries AliExpress requires (Brazil CPF etc.) and phone code that follows the selected country
+- [x] Address search with suggestions that fill street, apartment, state, city and postal code for the chosen country
+- [ ] Saving addresses into stored orders waits for the order system (checkout currently sends a WhatsApp delivery request)
