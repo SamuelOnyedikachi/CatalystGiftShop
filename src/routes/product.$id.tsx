@@ -78,7 +78,7 @@ function ProductPage() {
     <div className="w-full px-4 sm:px-6 py-2 md:py-6">
       <div className="md:grid md:grid-cols-12 md:gap-8 lg:gap-12 items-start">
         {/* Left Column: Product Gallery */}
-        <div className="md:col-span-6 lg:col-span-7">
+        <div className="min-w-0 md:col-span-6 lg:col-span-7">
           <div className="relative overflow-hidden rounded-3xl shadow-soft">
             <ProductGallery key={p.id} product={p} />
             <button
@@ -92,7 +92,7 @@ function ProductPage() {
         </div>
 
         {/* Right Column: Product Details & Purchase Actions */}
-        <div className="md:col-span-6 lg:col-span-5 mt-4 md:mt-0">
+        <div className="mt-4 min-w-0 md:col-span-6 md:mt-0 lg:col-span-5">
           <div className="rounded-3xl bg-background md:bg-card md:border md:shadow-soft px-5 py-6 md:p-8 space-y-5">
             {cat && (
               <Link
@@ -103,7 +103,7 @@ function ProductPage() {
                 {cat.name}
               </Link>
             )}
-            <h1 className="font-display text-3xl sm:text-4xl font-semibold leading-tight">{p.name}</h1>
+            <h1 className="font-display text-2xl font-semibold leading-tight sm:text-3xl xl:text-4xl">{p.name}</h1>
             <div className="flex items-center justify-between">
               <p className="text-2xl sm:text-3xl font-semibold text-gold">{formatPrice(p.price)}</p>
               <span className={`text-xs font-semibold px-2.5 py-1 rounded-full ${p.inStock ? "bg-success/15 text-success" : "bg-destructive/15 text-destructive"}`}>

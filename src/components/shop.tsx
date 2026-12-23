@@ -9,13 +9,13 @@ import { useAuth } from "@/lib/use-auth";
 
 export function Logo() {
   return (
-    <Link to="/" className="flex min-w-0 items-center gap-2 sm:gap-3 group">
+    <Link to="/" className="flex min-w-0 items-center gap-2 max-[360px]:gap-1 sm:gap-3 group">
       <img
         src={logo}
         alt="Catalyst Gift Shop logo"
         width={42}
         height={42}
-        className="h-10 w-10 sm:h-11 sm:w-11 rounded-full object-contain ring-1 ring-border group-hover:ring-gold/60 transition-all duration-300"
+        className="h-10 w-10 max-[360px]:h-8 max-[360px]:w-8 sm:h-11 sm:w-11 rounded-full object-contain ring-1 ring-border group-hover:ring-gold/60 transition-all duration-300"
       />
       <div className="leading-none">
         <span className="block font-display text-base sm:text-2xl font-bold tracking-normal sm:tracking-[0.1em] text-foreground group-hover:text-gold transition-colors">
@@ -109,9 +109,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   const marketCountry = market.countries.find((country) => country.code === market.country)?.name ?? market.country;
 
   const whatsappConcierge = `https://wa.me/${SUPPORT.whatsapp.replace(/\D/g, "")}?text=${encodeURIComponent("Hello Catalyst Gift Shop, I would like assistance choosing a luxury gift.")}`;
-  const countrySelector = <label className="relative flex h-9 max-w-[calc(100vw-190px)] shrink items-center gap-1 rounded-full border border-slate-200 bg-white px-2 text-[11px] sm:text-xs text-slate-700" title="Country selector. Prices use estimated reference exchange rates; checkout is charged in NGN.">
+  const countrySelector = <label className="relative flex h-9 min-w-0 max-w-[min(11rem,calc(100vw-230px))] shrink items-center gap-1 rounded-full border border-slate-200 bg-white px-2 text-[11px] sm:text-xs text-slate-700 max-[360px]:h-9 max-[360px]:w-9 max-[360px]:justify-center max-[360px]:px-0" title="Country selector. Prices use estimated reference exchange rates; checkout is charged in NGN.">
     <Globe2 className="h-3.5 w-3.5 shrink-0 text-gold" />
-    <span className="sm:hidden truncate">{market.country} · {market.currency}</span>
+    <span className="sm:hidden truncate max-[360px]:hidden">{market.country} · {market.currency}</span>
     <span className="hidden sm:inline truncate">{marketCountry} · {market.currency}</span>
     <select aria-label="Shopping country" value={market.country} onChange={(event) => market.setCountry(event.target.value)} className="absolute inset-0 h-full w-full cursor-pointer appearance-none opacity-0 focus-visible:ring-2 focus-visible:ring-gold">
       {market.countries.map((country) => <option key={country.code} value={country.code}>{country.name} · {countryCurrencyLabel(country.code)}</option>)}
@@ -131,13 +131,13 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       {/* Desktop Navigation Header */}
       <header className="sticky top-0 z-40 hidden xl:block border-b border-slate-100 bg-white/95 backdrop-blur-md">
-        <div className="mx-auto flex h-20 max-w-7xl items-center justify-between px-6 lg:px-8">
+        <div className="mx-auto flex min-h-20 max-w-7xl flex-wrap items-center justify-between gap-x-6 px-4 py-3 2xl:max-w-screen-2xl 2xl:flex-nowrap 2xl:gap-3 2xl:px-8 2xl:py-0">
           <Logo />
 
-          <nav className="flex items-center gap-8">
+          <nav className="order-3 flex basis-full items-center justify-center gap-8 border-t border-slate-100 pt-3 2xl:order-none 2xl:basis-auto 2xl:flex-1 2xl:gap-6 2xl:border-0 2xl:pt-0">
             <Link
               to="/"
-              className={`text-sm tracking-normal font-medium transition-colors hover:text-gold ${
+              className={`whitespace-nowrap text-sm tracking-normal font-medium transition-colors hover:text-gold ${
                 pathname === "/" ? "text-gold font-semibold" : "text-slate-700"
               }`}
             >
@@ -145,7 +145,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             </Link>
             <Link
               to="/search"
-              className={`text-sm tracking-normal font-medium transition-colors hover:text-gold ${
+              className={`whitespace-nowrap text-sm tracking-normal font-medium transition-colors hover:text-gold ${
                 pathname === "/search" ? "text-gold font-semibold" : "text-slate-700"
               }`}
             >
@@ -154,27 +154,27 @@ export function AppShell({ children }: { children: ReactNode }) {
             <Link
               to="/category/$slug"
               params={{ slug: "flowers" }}
-              className="text-sm tracking-normal font-medium text-slate-700 transition-colors hover:text-gold"
+              className="whitespace-nowrap text-sm tracking-normal font-medium text-slate-700 transition-colors hover:text-gold"
             >
               Flowers
             </Link>
             <Link
               to="/category/$slug"
               params={{ slug: "gift-boxes" }}
-              className="text-sm tracking-normal font-medium text-slate-700 transition-colors hover:text-gold"
+              className="whitespace-nowrap text-sm tracking-normal font-medium text-slate-700 transition-colors hover:text-gold"
             >
               Gift Boxes
             </Link>
             <Link
               to="/category/$slug"
               params={{ slug: "jewelry" }}
-              className="text-sm tracking-normal font-medium text-slate-700 transition-colors hover:text-gold"
+              className="whitespace-nowrap text-sm tracking-normal font-medium text-slate-700 transition-colors hover:text-gold"
             >
               Jewelry
             </Link>
             <Link
               to="/support"
-              className={`text-sm tracking-normal font-medium transition-colors hover:text-gold ${
+              className={`whitespace-nowrap text-sm tracking-normal font-medium transition-colors hover:text-gold ${
                 pathname === "/support" ? "text-gold font-semibold" : "text-slate-700"
               }`}
             >
@@ -182,12 +182,12 @@ export function AppShell({ children }: { children: ReactNode }) {
             </Link>
           </nav>
 
-          <div className="flex items-center gap-3">
+          <div className="flex shrink-0 items-center gap-2 2xl:gap-2.5">
             {countrySelector}
             <Link
               to="/search"
               aria-label="Search catalog"
-              className="flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 hover:bg-slate-100 px-4 py-2 text-xs text-muted-foreground transition-colors"
+              className="flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 hover:bg-slate-100 px-2.5 2xl:px-3.5 py-2 text-xs text-muted-foreground transition-colors"
             >
               <Search className="h-3.5 w-3.5 text-slate-400" />
               <span>Search gifts…</span>
@@ -197,7 +197,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               href={whatsappConcierge}
               target="_blank"
               rel="noopener noreferrer"
-              className="hidden lg:flex items-center gap-1.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/60 px-3.5 py-2 text-xs font-semibold hover:bg-emerald-100 transition-colors"
+              className="flex items-center gap-1.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/60 px-3.5 py-2 text-xs font-semibold hover:bg-emerald-100 transition-colors"
             >
               <MessageCircle className="h-3.5 w-3.5" />
               <span>WhatsApp</span>
@@ -206,7 +206,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <Link
               to="/sign-in"
               aria-label={session ? "Your account" : "Sign in to your account"}
-              className="flex items-center gap-1.5 rounded-full border border-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-700 transition-colors hover:border-gold/50 hover:text-gold"
+              className="flex items-center gap-1.5 rounded-full border border-slate-200 px-2.5 2xl:px-3.5 py-2 text-xs font-semibold text-slate-700 transition-colors hover:border-gold/50 hover:text-gold"
             >
               <UserRound className="h-4 w-4" />
               <span>{session ? "Account" : "Sign in"}</span>
@@ -214,7 +214,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
             <Link
               to="/cart"
-              className="relative flex items-center gap-2 rounded-full bg-slate-900 px-4 py-2 text-xs font-semibold text-white shadow-sm transition-transform hover:scale-[1.02] active:scale-[0.98]"
+              className="relative flex items-center gap-2 rounded-full bg-slate-900 px-2.5 2xl:px-4 py-2 text-xs font-semibold text-white shadow-sm transition-transform hover:scale-[1.02] active:scale-[0.98]"
             >
               <ShoppingBag className="h-4 w-4" />
               <span>Cart</span>
@@ -229,9 +229,9 @@ export function AppShell({ children }: { children: ReactNode }) {
       </header>
 
       {/* Mobile Top Header */}
-      <header className="sticky top-0 z-40 xl:hidden flex items-center justify-between border-b border-slate-100 bg-white/95 px-4 py-3 backdrop-blur">
+      <header className="sticky top-0 z-40 xl:hidden flex items-center justify-between gap-2 border-b border-slate-100 bg-white/95 px-3 sm:px-4 py-3 backdrop-blur">
         <Logo />
-        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+        <div className="flex min-w-0 shrink items-center gap-1 sm:gap-2">
           {countrySelector}
           <Link
             to="/search"
@@ -256,14 +256,14 @@ export function AppShell({ children }: { children: ReactNode }) {
       </header>
 
       {/* Main Content Area */}
-      <main className="flex-1 mx-auto w-full max-w-7xl pb-24 xl:pb-16 bg-white">
+      <main className="flex-1 mx-auto w-full max-w-7xl min-w-0 pb-[calc(6rem+env(safe-area-inset-bottom))] xl:pb-16 bg-white">
         {children}
       </main>
 
       {/* Luxury Footer */}
       <footer className="border-t border-slate-150 bg-slate-50/70 text-slate-600 pt-12 pb-24 xl:pb-12 mt-12">
         <div className="mx-auto max-w-7xl px-6 lg:px-8">
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-8 pb-10 border-b border-slate-200">
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-8 pb-10 border-b border-slate-200">
             <div className="space-y-3">
               <Logo />
               <p className="text-xs text-muted-foreground leading-relaxed pt-2">

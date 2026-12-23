@@ -147,15 +147,15 @@ function SignUpPage() {
   const inputClass = "h-11 bg-background pl-10";
 
   return (
-    <section className="mx-auto grid min-h-[75dvh] max-w-5xl items-center gap-8 px-5 py-10 md:grid-cols-[minmax(0,0.9fr)_minmax(24rem,1.1fr)] md:px-0 lg:gap-12">
-      <div className="hidden md:block">
+    <section className="mx-auto grid min-h-[75dvh] max-w-5xl items-center gap-8 px-4 py-8 sm:px-5 sm:py-10 lg:grid-cols-[minmax(0,0.9fr)_minmax(24rem,1.1fr)] lg:px-6 xl:gap-12">
+      <div className="hidden lg:block">
         <div className="grid h-16 w-16 place-items-center rounded-2xl bg-accent text-gold">
           <Gift className="h-8 w-8" />
         </div>
         <p className="mt-6 text-xs font-semibold uppercase tracking-[0.14em] text-gold">
           A little more personal
         </p>
-        <h1 className="mt-2 max-w-md font-display text-5xl font-semibold leading-tight">
+        <h1 className="mt-2 max-w-md font-display text-4xl font-semibold leading-tight xl:text-5xl">
           Make every thoughtful moment yours.
         </h1>
         <p className="mt-4 max-w-md leading-relaxed text-muted-foreground">
