@@ -13,6 +13,7 @@ export const Route = createFileRoute("/cart")({
     meta: [
       { title: "Your cart — Catalyst Gift Shop" },
       { name: "description", content: "Review your gifts before checkout." },
+      { name: "robots", content: "noindex,follow" },
       { property: "og:title", content: "Your cart — Catalyst Gift Shop" },
       { property: "og:description", content: "Review your gifts before checkout." },
       { property: "og:type", content: "website" },

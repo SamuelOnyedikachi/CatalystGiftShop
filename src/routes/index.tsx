@@ -4,18 +4,25 @@ import { useRef, useState } from "react";
 import { Search, ArrowRight, Star, Grid2X2 } from "lucide-react";
 import { catalogQuery } from "@/lib/catalog.functions";
 import { ProductCard } from "@/components/shop";
+import { canonicalUrl } from "@/lib/seo";
 import flowers from "@/assets/flowers.jpg";
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Catalyst Gift Shop — Luxury International Gift Delivery" },
-      { name: "description", content: "Curated flowers, celebration cakes, fine jewelry, teddy bears, and luxury gift boxes delivered worldwide with bespoke packaging." },
-      { property: "og:title", content: "Catalyst Gift Shop — Luxury International Gifting" },
-      { property: "og:description", content: "Exceptional gifts delivered worldwide with hand-tied packaging and concierge care." },
+      { title: "Catalyst Gift Shop | Flowers, Gift Boxes & Worldwide Delivery" },
+      { name: "description", content: "Send flowers, cakes, gift boxes and thoughtful presents with Catalyst Gift Shop. Beautifully wrapped and delivered across Nigeria and worldwide." },
+      { property: "og:title", content: "Catalyst Gift Shop | Thoughtful Gifts Delivered Worldwide" },
+      { property: "og:description", content: "Shop beautiful flowers, curated gift boxes, cakes and thoughtful presents, carefully wrapped for delivery across Nigeria and worldwide." },
+      { property: "og:url", content: canonicalUrl("/") },
       { property: "og:type", content: "website" },
+      { property: "og:image", content: canonicalUrl(flowers) },
       { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:title", content: "Catalyst Gift Shop | Thoughtful Gifts Delivered Worldwide" },
+      { name: "twitter:description", content: "Shop beautiful flowers, curated gift boxes, cakes and thoughtful presents, carefully wrapped for delivery worldwide." },
+      { name: "twitter:image", content: canonicalUrl(flowers) },
     ],
+    links: [{ rel: "canonical", href: canonicalUrl("/") }],
   }),
   loader: ({ context }) => context.queryClient.ensureQueryData(catalogQuery),
   component: Index,
@@ -82,16 +89,16 @@ export function Index() {
             const maxScroll = rail.scrollWidth - rail.clientWidth;
             if (maxScroll > 0) setCategoryPage(Math.round((rail.scrollLeft / maxScroll) * 4));
           }}
-          className="flex snap-x snap-mandatory items-start gap-3 overflow-x-auto px-1 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:gap-4"
+          className="flex snap-x snap-mandatory items-start gap-2.5 overflow-x-auto px-1 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:gap-3"
         >
           {data.categories.map((c) => (
             <Link
               key={c.slug}
               to="/category/$slug"
               params={{ slug: c.slug }}
-              className="group flex w-24 shrink-0 snap-start flex-col items-center gap-2 text-center"
+              className="group flex w-20 shrink-0 snap-start flex-col items-center gap-1.5 text-center"
             >
-              <div className="relative grid aspect-square w-20 place-items-center overflow-hidden rounded-full bg-amber-100 ring-1 ring-amber-200 transition-all group-hover:scale-[1.04] group-hover:ring-gold sm:w-24">
+              <div className="relative grid aspect-square w-16 place-items-center overflow-hidden rounded-full bg-amber-100 ring-1 ring-amber-200 transition-all group-hover:scale-[1.04] group-hover:ring-gold sm:w-20">
                 <img
                   src={c.image}
                   alt={c.name}
@@ -106,10 +113,10 @@ export function Index() {
           ))}
           <Link
             to="/search"
-            className="group flex w-24 shrink-0 snap-start flex-col items-center gap-2 text-center"
+              className="group flex w-20 shrink-0 snap-start flex-col items-center gap-1.5 text-center"
           >
-            <span className="grid aspect-square w-20 place-items-center rounded-full bg-[#fff7e9] text-slate-950 transition-colors group-hover:bg-amber-100 sm:w-24">
-              <Grid2X2 className="h-7 w-7 stroke-[2.5]" />
+            <span className="grid aspect-square w-16 place-items-center rounded-full bg-[#fff7e9] text-slate-950 transition-colors group-hover:bg-amber-100 sm:w-20">
+              <Grid2X2 className="h-6 w-6 stroke-[2.5]" />
             </span>
             <span className="text-xs font-medium leading-tight text-foreground sm:text-sm">See all</span>
           </Link>

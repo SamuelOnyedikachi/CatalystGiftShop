@@ -20,6 +20,8 @@ import { AppShell } from "@/components/shop";
 import { Button } from "@/components/ui/button";
 import { recoverPage } from "@/lib/page-recovery";
 import { MarketProvider } from "@/lib/market";
+import { canonicalUrl, SITE_URL } from "@/lib/seo";
+import brandLogo from "@/assets/catalyst-logo.png";
 
 function NotFoundComponent() {
   return (
@@ -54,9 +56,13 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
-      { title: "Catalyst Gift Shop" },
-      { name: "description", content: "Premium international gift delivery." },
+      { title: "Catalyst Gift Shop | Thoughtful Gifts Delivered Worldwide" },
+      { name: "description", content: "Shop beautiful flowers, gift boxes, cakes, jewellery and thoughtful presents, carefully wrapped and delivered across Nigeria and worldwide." },
+      { name: "robots", content: "index,follow,max-image-preview:large" },
+      { property: "og:site_name", content: "Catalyst Gift Shop" },
+      { property: "og:url", content: canonicalUrl("/") },
       { property: "og:type", content: "website" },
+      { property: "og:locale", content: "en_US" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
     links: [
@@ -85,12 +91,33 @@ function RootShell({ children }: { children: ReactNode }) {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   useEffect(() => { initTelegram(); }, []);
+  const structuredData = {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "Organization",
+        "@id": `${SITE_URL}/#organization`,
+        name: "Catalyst Gift Shop",
+        url: SITE_URL,
+        logo: canonicalUrl(brandLogo),
+      },
+      {
+        "@type": "WebSite",
+        "@id": `${SITE_URL}/#website`,
+        name: "Catalyst Gift Shop",
+        url: SITE_URL,
+        publisher: { "@id": `${SITE_URL}/#organization` },
+        inLanguage: "en",
+      },
+    ],
+  };
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
       <CartProvider>
         <MarketProvider>
           <AppShell><Outlet /></AppShell>
+          <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }} />
           <Toaster position="top-center" />
         </MarketProvider>
       </CartProvider>

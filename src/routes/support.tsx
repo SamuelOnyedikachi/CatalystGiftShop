@@ -7,12 +7,14 @@ export const Route = createFileRoute("/support")({
   head: () => ({
     meta: [
       { title: "Support — Catalyst Gift Shop" },
-      { name: "description", content: "Contact Catalyst Gift Shop customer support." },
+      { name: "description", content: "Get help with gift orders, delivery and custom requests. Contact Catalyst Gift Shop for friendly customer support." },
+      { property: "og:url", content: "https://catalystgiftshop.online/support" },
       { property: "og:title", content: "Support — Catalyst Gift Shop" },
-      { property: "og:description", content: "We're here to help with your gift orders." },
+      { property: "og:description", content: "Get help with gift orders, delivery and custom requests from Catalyst Gift Shop." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
+    links: [{ rel: "canonical", href: "https://catalystgiftshop.online/support" }],
   }),
   component: SupportPage,
 });

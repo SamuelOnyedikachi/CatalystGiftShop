@@ -10,6 +10,7 @@ export const Route = createFileRoute("/search")({
     meta: [
       { title: "Search gifts — Catalyst Gift Shop" },
       { name: "description", content: "Find the perfect gift for delivery worldwide." },
+      { name: "robots", content: "noindex,follow" },
       { property: "og:title", content: "Search gifts — Catalyst Gift Shop" },
       { property: "og:description", content: "Find the perfect gift for delivery worldwide." },
       { property: "og:type", content: "website" },

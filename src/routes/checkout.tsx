@@ -11,6 +11,7 @@ export const Route = createFileRoute("/checkout")({
   head: () => ({ meta: [
     { title: "Delivery & payment — Catalyst Gift Shop" },
     { name: "description", content: "Enter your recipient’s international delivery address and review your gifts before payment." },
+    { name: "robots", content: "noindex,follow" },
     { property: "og:title", content: "Delivery & payment — Catalyst Gift Shop" },
     { property: "og:description", content: "Review recipient details and country-specific delivery requirements before paying for your gifts." },
     { property: "og:type", content: "website" },

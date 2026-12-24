@@ -10,30 +10,44 @@ import { useCart } from "@/lib/cart";
 import { haptic } from "@/lib/telegram";
 import { ProductGallery } from "@/components/product-gallery";
 import { useMarket } from "@/lib/market";
+import { canonicalUrl, cleanMetaText } from "@/lib/seo";
 
 export const Route = createFileRoute("/product/$id")({
   loader: async ({ context, params }) => {
     const data = await context.queryClient.ensureQueryData(catalogQuery);
     const p = data.products.find((x) => x.id === params.id);
     if (!p) throw notFound();
-    return { name: p.name, description: p.description, image: p.image };
+    return { id: p.id, name: p.name, image: p.image };
   },
-  head: ({ loaderData }) => ({
-    meta: [
-      { title: `${loaderData?.name ?? "Gift"} — Catalyst Gift Shop` },
-      { name: "description", content: loaderData?.description ?? "Premium gift" },
-      { property: "og:title", content: loaderData?.name ?? "Catalyst Gift Shop" },
-      { property: "og:description", content: loaderData?.description ?? "Premium gift" },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
-      ...(loaderData?.image.startsWith("https://")
-        ? [
-            { property: "og:image", content: loaderData.image },
-            { name: "twitter:image", content: loaderData.image },
-          ]
-        : []),
-    ],
-  }),
+  head: ({ loaderData }) => {
+    const name = loaderData?.name ?? "Thoughtful Gift";
+    const title = cleanMetaText(`${name} | Catalyst Gift Shop`, 62);
+    const description = cleanMetaText(
+      `Shop ${name} at Catalyst Gift Shop. Beautifully presented and available for delivery across Nigeria and worldwide.`,
+    );
+    const url = canonicalUrl(`/product/${loaderData?.id ?? ""}`);
+    const image = loaderData?.image ? canonicalUrl(loaderData.image) : undefined;
+    return {
+      meta: [
+        { title },
+        { name: "description", content: description },
+        { property: "og:title", content: title },
+        { property: "og:description", content: description },
+        { property: "og:url", content: url },
+        { property: "og:type", content: "product" },
+        { name: "twitter:card", content: "summary_large_image" },
+        { name: "twitter:title", content: title },
+        { name: "twitter:description", content: description },
+        ...(image
+          ? [
+              { property: "og:image", content: image },
+              { name: "twitter:image", content: image },
+            ]
+          : []),
+      ],
+      links: [{ rel: "canonical", href: url }],
+    };
+  },
   component: ProductPage,
 });
 

@@ -84,7 +84,7 @@ function slugify(value: string) {
 }
 
 export const Route = createFileRoute("/admin")({
-  head: () => ({ meta: [{ title: "Admin dashboard — Catalyst Gift Shop" }] }),
+  head: () => ({ meta: [{ title: "Admin dashboard — Catalyst Gift Shop" }, { name: "robots", content: "noindex,nofollow" }] }),
   component: AdminPage,
 });
 

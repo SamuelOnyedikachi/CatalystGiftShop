@@ -6,9 +6,10 @@ import { getAuthErrorMessage } from "@/lib/auth-error-message";
 import { useAuth } from "@/lib/use-auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { authRedirectUrl } from "@/lib/seo";
 
 export const Route = createFileRoute("/sign-in")({
-  head: () => ({ meta: [{ title: "Sign in — Catalyst Gift Shop" }] }),
+  head: () => ({ meta: [{ title: "Sign in — Catalyst Gift Shop" }, { name: "robots", content: "noindex,follow" }] }),
   component: SignInPage,
 });
 
@@ -35,7 +36,7 @@ function SignInPage() {
     try {
       const { error: googleError } = await supabase.auth.signInWithOAuth({
         provider: "google",
-        options: { redirectTo: `${window.location.origin}/sign-in` },
+        options: { redirectTo: authRedirectUrl("/sign-in") },
       });
       if (googleError) setError(googleError.message);
     } catch (googleError) {
