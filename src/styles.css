@@ -2,7 +2,49 @@
 @source "../src";
 @import "tw-animate-css";
 
+@font-face {
+  font-family: "Catalyst Display";
+  src: url("/fonts/noto-serif-display-regular.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
 @custom-variant dark (&:is(.dark *));
+
+@layer components {
+  .purchase-card {
+    container-type: inline-size;
+  }
+
+  .catalyst-hero-title {
+    font-family: "Catalyst Display", Georgia, serif;
+  }
+
+  .purchase-controls {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 1rem;
+  }
+
+  .purchase-controls > button {
+    width: 100%;
+    flex: 1 1 auto;
+  }
+
+  @container (min-width: 18rem) {
+    .purchase-controls {
+      flex-direction: row;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .purchase-controls > button {
+      width: auto;
+    }
+  }
+}
 
 @theme inline {
   --font-display: "Inter", system-ui, sans-serif;

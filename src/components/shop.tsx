@@ -31,7 +31,7 @@ export function Logo() {
 
 export function PageHeader({ title, back = true }: { title: string; back?: boolean }) {
   return (
-    <header className="sticky top-0 md:static z-20 flex items-center gap-3 bg-white/95 md:bg-transparent px-4 sm:px-6 py-3 md:py-6 backdrop-blur md:backdrop-blur-none border-b md:border-b-0 border-slate-100">
+    <header className="relative z-10 flex min-w-0 items-center gap-3 bg-white/95 px-4 py-3 border-b border-slate-100 sm:px-6 md:border-b-0 md:bg-transparent md:py-6">
       {back && (
         <button
           onClick={() => history.back()}
@@ -41,7 +41,7 @@ export function PageHeader({ title, back = true }: { title: string; back?: boole
           <ChevronLeft className="h-5 w-5" />
         </button>
       )}
-      <h1 className="font-display text-2xl sm:text-3xl lg:text-4xl font-semibold tracking-tight text-foreground">{title}</h1>
+      <h1 className="min-w-0 break-words font-display text-2xl font-semibold tracking-tight text-foreground sm:text-3xl lg:text-4xl">{title}</h1>
     </header>
   );
 }
@@ -109,17 +109,17 @@ export function AppShell({ children }: { children: ReactNode }) {
   const marketCountry = market.countries.find((country) => country.code === market.country)?.name ?? market.country;
 
   const whatsappConcierge = `https://wa.me/${SUPPORT.whatsapp.replace(/\D/g, "")}?text=${encodeURIComponent("Hello Catalyst Gift Shop, I would like assistance choosing a luxury gift.")}`;
-  const countrySelector = <label className="relative flex h-9 min-w-0 max-w-[min(11rem,calc(100vw-230px))] shrink items-center gap-1 rounded-full border border-slate-200 bg-white px-2 text-[11px] sm:text-xs text-slate-700 max-[360px]:h-9 max-[360px]:w-9 max-[360px]:justify-center max-[360px]:px-0" title="Country selector. Prices use estimated reference exchange rates; checkout is charged in NGN.">
+  const countrySelector = <label className="relative flex h-9 min-w-0 max-w-[min(11rem,calc(100vw-230px))] shrink items-center gap-1 rounded-full border border-slate-200 bg-white px-2 text-[11px] sm:text-xs text-slate-700 max-[360px]:h-9 max-[360px]:w-9 max-[360px]:justify-center max-[360px]:px-0" title="Shopping country and currency. Prices use estimated reference exchange rates; checkout is charged in NGN.">
     <Globe2 className="h-3.5 w-3.5 shrink-0 text-gold" />
     <span className="sm:hidden truncate max-[360px]:hidden">{market.country} · {market.currency}</span>
     <span className="hidden sm:inline truncate">{marketCountry} · {market.currency}</span>
-    <select aria-label="Shopping country" value={market.country} onChange={(event) => market.setCountry(event.target.value)} className="absolute inset-0 h-full w-full cursor-pointer appearance-none opacity-0 focus-visible:ring-2 focus-visible:ring-gold">
+    <select aria-label="Shopping country and currency" value={market.country} onChange={(event) => market.setCountry(event.target.value)} className="absolute inset-0 h-full w-full cursor-pointer appearance-none opacity-0 focus-visible:ring-2 focus-visible:ring-gold">
       {market.countries.map((country) => <option key={country.code} value={country.code}>{country.name} · {countryCurrencyLabel(country.code)}</option>)}
     </select>
   </label>;
 
   return (
-    <div className="min-h-screen bg-white text-foreground flex flex-col">
+    <div className="flex min-h-dvh flex-col bg-white text-foreground">
       {/* Top Luxury Announcement Bar */}
       <div className="bg-slate-900 text-white text-[11px] sm:text-xs py-2 px-4 text-center font-medium tracking-[0.1em] uppercase">
         <span className="inline-flex items-center gap-2">
@@ -306,10 +306,10 @@ export function AppShell({ children }: { children: ReactNode }) {
             </div>
           </div>
 
-          <div className="pt-6 flex flex-col sm:flex-row items-center justify-between text-xs text-muted-foreground gap-3">
+          <div className="flex flex-col items-center justify-between gap-3 pt-6 text-center text-xs text-muted-foreground sm:flex-row sm:text-left">
             <p>© {new Date().getFullYear()} Catalyst Gift Shop. All rights reserved.</p>
             <div className="flex flex-col items-center gap-1 sm:items-end">
-              <p className="flex items-center gap-2"><span>Secure Payments with Paystack</span> · <span>WhatsApp Delivery Concierge</span></p>
+              <p className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 sm:justify-end"><span>Secure Payments with Paystack</span><span aria-hidden="true">·</span><span>WhatsApp Delivery Concierge</span></p>
               <a href="https://www.exchangerate-api.com" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">Reference exchange rates by ExchangeRate-API</a>
             </div>
           </div>

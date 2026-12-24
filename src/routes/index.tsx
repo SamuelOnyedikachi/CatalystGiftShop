@@ -1,10 +1,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { useState } from "react";
-import { Search, ArrowRight, Truck, Gift, Sparkles, MessageCircle, Star, Heart, CheckCircle2 } from "lucide-react";
+import { useRef, useState } from "react";
+import { Search, ArrowRight, Star, Grid2X2 } from "lucide-react";
 import { catalogQuery } from "@/lib/catalog.functions";
 import { ProductCard } from "@/components/shop";
-import { SUPPORT } from "@/lib/catalog";
 import flowers from "@/assets/flowers.jpg";
 
 export const Route = createFileRoute("/")({
@@ -24,226 +23,114 @@ export const Route = createFileRoute("/")({
 
 export function Index() {
   const { data } = useSuspenseQuery(catalogQuery);
-  const [activeFilter, setActiveFilter] = useState<string>("all");
-
-  const filteredProducts = activeFilter === "all"
-    ? data.products
-    : data.products.filter((p) => p.category === activeFilter);
-
-  const featuredProducts = data.products.filter((p) => p.featured).slice(0, 4);
-
-  const whatsappConcierge = `https://wa.me/${SUPPORT.whatsapp.replace(/\D/g, "")}?text=${encodeURIComponent("Hello Catalyst Gift Shop, I would like to inquire about a bespoke gift delivery.")}`;
+  const [categoryPage, setCategoryPage] = useState(0);
+  const categoryRailRef = useRef<HTMLDivElement>(null);
 
   return (
     <div className="space-y-12 sm:space-y-16 md:space-y-20 pt-2 sm:pt-4">
       {/* 1. Grand Editorial Hero Section */}
       <section className="px-4 sm:px-6 lg:px-8">
-        <div className="relative overflow-hidden rounded-3xl bg-slate-900 text-white shadow-2xl">
-          {/* Background image with luxury lighting gradient */}
-          <div className="absolute inset-0 z-0">
-            <img
-              src={flowers}
-              alt="Luxury pink and cream blooms"
-              className="h-full w-full object-cover object-center opacity-80"
-            />
-            <div className="absolute inset-0 bg-gradient-to-r from-slate-950/90 via-slate-950/50 to-slate-950/10" />
-          </div>
-
-          <div className="relative z-10 max-w-3xl px-6 py-16 sm:px-12 sm:py-24 lg:py-28 space-y-6">
-            <div className="inline-flex items-center gap-2 rounded-full border border-gold/40 bg-gold/10 px-3.5 py-1 text-xs font-semibold uppercase tracking-[0.12em] text-gold backdrop-blur-md">
-              <Sparkles className="h-3.5 w-3.5" />
-              <span>Haute Cadeaux · Bespoke Delivery</span>
-            </div>
-
-            <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl font-semibold leading-[1.1] tracking-tight text-white">
-              Gifts that create <br />
-              <span className="italic font-normal text-amber-200">lasting impressions.</span>
+        <div className="relative mx-auto aspect-[1.71] w-full max-w-[980px] min-h-[220px] overflow-hidden rounded-[1.35rem] border border-white/80 bg-[#e9e0d1] text-[#211b17] shadow-[0_16px_42px_rgba(56,43,29,0.14)] sm:rounded-[1.75rem]">
+          <img
+            src={flowers}
+            alt="Pink roses and cream peonies wrapped as a gift bouquet"
+            className="absolute inset-0 h-full w-full object-cover object-[center_45%]"
+          />
+          <div className="absolute inset-0 bg-gradient-to-r from-[#f7f0e5]/45 via-[#f7f0e5]/12 to-transparent" />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#f7f0e5]/80 via-[#f7f0e5]/10 to-transparent" />
+          <div className="absolute inset-x-0 bottom-0 px-[6%] pb-[6.5%] pt-12">
+            <p className="mb-1.5 text-[9px] font-medium uppercase tracking-[0.24em] text-[#554d42] sm:text-[11px]">
+              DELIVERED WORLDWIDE
+            </p>
+            <h1 className="catalyst-hero-title text-[clamp(1.7rem,7.4vw,4.75rem)] font-normal leading-[1.02] tracking-[-0.04em] text-[#211b17] [text-shadow:0_1px_1px_rgba(255,255,255,0.28)]">
+              Gifts that arrive<br />beautifully.
             </h1>
-
-            <p className="text-base sm:text-lg text-slate-300 max-w-xl font-normal leading-relaxed">
-              Curated fresh florals, artisan patisserie cakes, handcrafted jewelry, and signature gift boxes. Impeccably packaged and hand-delivered worldwide.
-            </p>
-
-            <div className="flex flex-wrap items-center gap-4 pt-2">
-              <Link
-                to="/search"
-                className="inline-flex items-center gap-2 rounded-full bg-white px-7 py-3.5 text-sm font-semibold text-slate-950 shadow-lg hover:bg-slate-100 hover:scale-[1.02] active:scale-[0.98] transition-all"
-              >
-                <span>Browse All Gifts</span>
-                <ArrowRight className="h-4 w-4" />
-              </Link>
-              <a
-                href={whatsappConcierge}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-6 py-3.5 text-sm font-semibold text-white backdrop-blur-md hover:bg-white/20 transition-all"
-              >
-                <MessageCircle className="h-4 w-4 text-emerald-400" />
-                <span>WhatsApp Concierge</span>
-              </a>
-            </div>
-
-            <div className="pt-4 border-t border-white/10 flex flex-wrap items-center gap-6 text-xs text-slate-400">
-              <div className="flex items-center gap-1.5">
-                <CheckCircle2 className="h-4 w-4 text-gold" />
-                <span>100+ International Destinations</span>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <CheckCircle2 className="h-4 w-4 text-gold" />
-                <span>Complimentary Luxury Ribbon & Card</span>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <CheckCircle2 className="h-4 w-4 text-gold" />
-                <span>Live Delivery Tracking</span>
-              </div>
-            </div>
           </div>
         </div>
       </section>
 
-      {/* 2. Luxury Value Proposition Strip */}
-      <section className="px-4 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
-          <div className="flex flex-col items-start p-5 sm:p-6 rounded-2xl bg-white border border-slate-150 shadow-soft">
-            <span className="grid h-10 w-10 place-items-center rounded-xl bg-amber-50 text-gold mb-3">
-              <Truck className="h-5 w-5" />
-            </span>
-            <h3 className="font-display text-lg font-semibold text-foreground">Worldwide Courier</h3>
-            <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
-              Safe, expedited door-to-door transit to North America, Europe, Africa & beyond.
-            </p>
-          </div>
-
-          <div className="flex flex-col items-start p-5 sm:p-6 rounded-2xl bg-white border border-slate-150 shadow-soft">
-            <span className="grid h-10 w-10 place-items-center rounded-xl bg-amber-50 text-gold mb-3">
-              <Gift className="h-5 w-5" />
-            </span>
-            <h3 className="font-display text-lg font-semibold text-foreground">Signature Presentation</h3>
-            <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
-              Every parcel is dressed in luxury keepsake boxes with hand-tied satin ribbons.
-            </p>
-          </div>
-
-          <div className="flex flex-col items-start p-5 sm:p-6 rounded-2xl bg-white border border-slate-150 shadow-soft">
-            <span className="grid h-10 w-10 place-items-center rounded-xl bg-amber-50 text-gold mb-3">
-              <Heart className="h-5 w-5" />
-            </span>
-            <h3 className="font-display text-lg font-semibold text-foreground">Bespoke Dedication</h3>
-            <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
-              Add custom engravings, handwritten notes, and photo memories to your gifts.
-            </p>
-          </div>
-
-          <div className="flex flex-col items-start p-5 sm:p-6 rounded-2xl bg-white border border-slate-150 shadow-soft">
-            <span className="grid h-10 w-10 place-items-center rounded-xl bg-amber-50 text-gold mb-3">
-              <MessageCircle className="h-5 w-5" />
-            </span>
-            <h3 className="font-display text-lg font-semibold text-foreground">Personal Concierge</h3>
-            <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
-              Direct chat assistance on WhatsApp for seamless order coordination and timing.
-            </p>
-          </div>
-        </div>
-      </section>
-
-      {/* 3. Curated Collections Directory */}
-      <section className="px-4 sm:px-6 lg:px-8 space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 border-b border-slate-100 pb-4">
-          <div>
-            <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-gold">Department Directory</span>
-            <h2 className="font-display text-3xl sm:text-4xl font-semibold text-foreground mt-1">Curated Collections</h2>
-          </div>
-          <Link to="/search" className="text-xs sm:text-sm font-semibold text-slate-700 hover:text-gold transition-colors inline-flex items-center gap-1">
-            <span>Explore all departments</span>
-            <ArrowRight className="h-3.5 w-3.5" />
-          </Link>
+      {/* 2. Swipeable category carousel */}
+      <section className="px-4 sm:px-6 lg:px-8 space-y-5">
+        <div className="flex items-end justify-between gap-3 border-b border-slate-100 pb-3">
+          <h2 className="font-display text-2xl font-semibold text-foreground sm:text-3xl">Shop by category</h2>
+          <span className="pb-1 text-xs text-muted-foreground">Swipe to explore</span>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3 sm:gap-4">
+        <div className="flex min-h-3 items-center justify-center gap-2" aria-label="Category carousel pages">
+          {Array.from({ length: 5 }, (_, page) => (
+            <button
+              key={page}
+              type="button"
+              aria-label={`Show category page ${page + 1}`}
+              aria-current={categoryPage === page ? "page" : undefined}
+              onClick={() => {
+                const rail = categoryRailRef.current;
+                if (!rail) return;
+                const maxScroll = rail.scrollWidth - rail.clientWidth;
+                rail.scrollTo({ left: (maxScroll * page) / 4, behavior: "smooth" });
+                setCategoryPage(page);
+              }}
+              className={`h-2 rounded-full transition-all ${categoryPage === page ? "w-7 bg-slate-950" : "w-2 bg-slate-300 hover:bg-slate-400"}`}
+            />
+          ))}
+        </div>
+
+        <div
+          ref={categoryRailRef}
+          onScroll={(event) => {
+            const rail = event.currentTarget;
+            const maxScroll = rail.scrollWidth - rail.clientWidth;
+            if (maxScroll > 0) setCategoryPage(Math.round((rail.scrollLeft / maxScroll) * 4));
+          }}
+          className="flex snap-x snap-mandatory items-start gap-4 overflow-x-auto px-1 pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:gap-5"
+        >
           {data.categories.map((c) => (
             <Link
               key={c.slug}
               to="/category/$slug"
               params={{ slug: c.slug }}
-              className="group flex flex-col items-center p-3 rounded-2xl bg-white border border-slate-150 shadow-soft hover:shadow-lg hover:border-gold/40 transition-all text-center"
+              className="group flex w-32 shrink-0 snap-start flex-col items-center gap-2.5 text-center"
             >
-              <div className="relative aspect-square w-16 sm:w-20 rounded-full overflow-hidden bg-slate-50 ring-2 ring-slate-100 group-hover:ring-gold/60 transition-all mb-2.5">
+              <div className="relative grid aspect-square w-24 place-items-center overflow-hidden rounded-full bg-amber-100 ring-1 ring-amber-200 transition-all group-hover:scale-[1.04] group-hover:ring-gold sm:w-28">
                 <img
                   src={c.image}
                   alt={c.name}
                   loading="lazy"
-                  className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-110"
+                  className="h-full w-full rounded-full object-cover"
                 />
               </div>
-              <span className="text-xs font-semibold text-foreground group-hover:text-gold transition-colors leading-tight">
+              <span className="text-sm font-medium leading-tight text-foreground transition-colors group-hover:text-gold sm:text-base">
                 {c.name}
               </span>
             </Link>
           ))}
+          <Link
+            to="/search"
+            className="group flex w-32 shrink-0 snap-start flex-col items-center gap-2.5 text-center"
+          >
+            <span className="grid aspect-square w-24 place-items-center rounded-full bg-[#fff7e9] text-slate-950 transition-colors group-hover:bg-amber-100 sm:w-28">
+              <Grid2X2 className="h-9 w-9 stroke-[2.5]" />
+            </span>
+            <span className="text-sm font-medium leading-tight text-foreground sm:text-base">See all</span>
+          </Link>
         </div>
       </section>
 
-      {/* 4. Handpicked Editor's Choice */}
-      {featuredProducts.length > 0 && (
-        <section className="px-4 sm:px-6 lg:px-8 space-y-6">
-          <div className="flex items-end justify-between border-b border-slate-100 pb-4">
-            <div>
-              <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-gold">Most Cherished</span>
-              <h2 className="font-display text-3xl sm:text-4xl font-semibold text-foreground mt-1">Featured Selections</h2>
-            </div>
-            <Link to="/search" className="text-xs sm:text-sm font-semibold text-slate-700 hover:text-gold transition-colors">
-              View all ({data.products.length}) →
-            </Link>
-          </div>
-
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6">
-            {featuredProducts.map((p) => (
-              <ProductCard key={p.id} p={p} />
-            ))}
-          </div>
-        </section>
-      )}
-
-      {/* 5. Complete Catalog with Category Filter Tabs */}
+      {/* 3. Complete Catalog */}
       <section className="px-4 sm:px-6 lg:px-8 space-y-6">
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-slate-100 pb-4">
-          <div>
-            <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-gold">Online Boutique</span>
-            <h2 className="font-display text-3xl sm:text-4xl font-semibold text-foreground mt-1">
-              Explore Our Gifts <span className="text-base font-sans font-normal text-muted-foreground">({filteredProducts.length})</span>
-            </h2>
-          </div>
+        <div className="flex items-center gap-3 border-b border-slate-200 pb-3">
+          <span aria-hidden="true" className="h-6 w-1 shrink-0 rounded-full bg-gold" />
+          <h2 className="inline-flex shrink-0 items-baseline gap-2 font-serif text-2xl font-normal text-foreground sm:text-3xl">
+            <span className="whitespace-nowrap">All gifts</span>
+            <span className="font-sans text-sm font-medium tabular-nums text-muted-foreground">
+              ({data.products.length})
+            </span>
+          </h2>
 
-          {/* Category Filter Pills */}
-          <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1 max-w-full">
-            <button
-              onClick={() => setActiveFilter("all")}
-              className={`shrink-0 rounded-full px-4 py-1.5 text-xs font-semibold transition-all ${
-                activeFilter === "all"
-                  ? "bg-slate-900 text-white shadow-sm"
-                  : "bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900"
-              }`}
-            >
-              All Items ({data.products.length})
-            </button>
-            {data.categories.map((c) => (
-              <button
-                key={c.slug}
-                onClick={() => setActiveFilter(c.slug)}
-                className={`shrink-0 rounded-full px-4 py-1.5 text-xs font-semibold transition-all ${
-                  activeFilter === c.slug
-                    ? "bg-slate-900 text-white shadow-sm"
-                    : "bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900"
-                }`}
-              >
-                {c.name}
-              </button>
-            ))}
-          </div>
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-4 gap-4 sm:gap-6">
-          {filteredProducts.map((p) => (
+          {data.products.map((p) => (
             <ProductCard key={p.id} p={p} />
           ))}
         </div>

@@ -31,7 +31,7 @@ function CheckoutPage() {
     return (
       <div className="px-4 sm:px-6 py-2 md:py-6 max-w-2xl mx-auto">
         <PageHeader title="Delivery & payment" />
-        <div className="flex flex-col items-center gap-4 rounded-3xl bg-card border p-8 shadow-soft text-center mt-4">
+        <div className="mt-4 flex flex-col items-center gap-4 rounded-3xl border bg-card p-4 text-center shadow-soft sm:p-8">
           <ShoppingBag className="h-12 w-12 text-gold" />
           <h2 className="font-display text-2xl font-semibold">Your cart is empty</h2>
           <p className="text-sm text-muted-foreground">Add items to your cart to proceed with delivery and checkout.</p>
@@ -46,7 +46,7 @@ function CheckoutPage() {
     return (
       <div className="px-4 sm:px-6 py-2 md:py-6 max-w-2xl mx-auto">
         <PageHeader title="Delivery & payment" />
-        <div className="space-y-4 rounded-3xl bg-card border p-8 shadow-soft mt-4">
+        <div className="mt-4 space-y-4 rounded-3xl border bg-card p-4 shadow-soft sm:p-8">
           <p className="text-destructive font-medium">Some gifts are no longer available. Please update your cart before continuing.</p>
           <Button asChild className="rounded-full">
             <Link to="/cart">Return to cart</Link>
@@ -58,7 +58,7 @@ function CheckoutPage() {
   return (
     <div className="px-4 sm:px-6 py-2 md:py-6 max-w-3xl mx-auto">
       <PageHeader title="Delivery & payment" />
-      <div className="mt-4 rounded-3xl bg-card border p-6 sm:p-8 shadow-soft">
+      <div className="mt-4 rounded-3xl border bg-card p-4 shadow-soft sm:p-6 lg:p-8">
         <DeliveryCheckout items={items} />
       </div>
     </div>

@@ -108,5 +108,27 @@ Deno.serve(async (request) => {
     );
   }
 
+  const { error: profileRoleError } = await supabase
+    .from("users")
+    .update({ role: "admin", updated_at: new Date().toISOString() })
+    .eq("id", invitation.user.id);
+  if (profileRoleError) {
+    await supabase.from("admin_users").delete().eq("user_id", invitation.user.id);
+    const { error: cleanupError } = await supabase.auth.admin.deleteUser(invitation.user.id);
+    if (cleanupError)
+      console.error(
+        "Could not remove an incompletely provisioned admin invite:",
+        cleanupError.message,
+      );
+    console.error("Could not synchronize the invited admin profile:", profileRoleError.message);
+    return json(
+      {
+        error:
+          "The invite could not be fully provisioned. Please try again or contact the project owner.",
+      },
+      500,
+    );
+  }
+
   return json({ invited: true }, 200);
 });

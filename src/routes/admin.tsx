@@ -10,12 +10,39 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Link } from "@tanstack/react-router";
+import {
+  Boxes,
+  CreditCard,
+  KeyRound,
+  LayoutDashboard,
+  LineChart,
+  Mail,
+  Package,
+  RefreshCw,
+  Search,
+  Save,
+  ShieldCheck,
+  Trash2,
+  UserCog,
+  Users,
+  type LucideIcon,
+} from "lucide-react";
 
 type ProductRow = Tables<"products">;
 type MessageRow = Tables<"support_messages">;
 type PaymentRow = Tables<"sales_payments">;
 type CategoryRow = Tables<"categories">;
-type AdminTab = "overview" | "products" | "inbox" | "team";
+type PublicUserRow = Tables<"users">;
+type AdminTab =
+  | "overview"
+  | "sales"
+  | "products"
+  | "inventory"
+  | "payments"
+  | "inbox"
+  | "users"
+  | "roles"
+  | "team";
 type ProductDraft = {
   slug: string;
   name: string;
@@ -69,6 +96,10 @@ function AdminPage() {
   const [messages, setMessages] = useState<MessageRow[]>([]);
   const [payments, setPayments] = useState<PaymentRow[]>([]);
   const [categories, setCategories] = useState<CategoryRow[]>([]);
+  const [users, setUsers] = useState<PublicUserRow[]>([]);
+  const [usersLoading, setUsersLoading] = useState(false);
+  const [userSearch, setUserSearch] = useState("");
+  const [savingRoleFor, setSavingRoleFor] = useState<string>();
   const [signedImages, setSignedImages] = useState<Record<string, string[]>>({});
   const [draft, setDraft] = useState<ProductDraft>(emptyDraft);
   const [editingSlug, setEditingSlug] = useState<string>();
@@ -82,6 +113,10 @@ function AdminPage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [inventorySearch, setInventorySearch] = useState("");
+  const [inventoryFilter, setInventoryFilter] = useState<"all" | "low" | "out">("all");
+  const [stockDrafts, setStockDrafts] = useState<Record<string, string>>({});
+  const [deletingSlug, setDeletingSlug] = useState<string>();
 
   const refreshData = useCallback(async () => {
     setLoading(true);
@@ -116,37 +151,36 @@ function AdminPage() {
         ),
       ),
     ).filter((path) => !/^https?:\/\//.test(path));
+    let urlByPath = new Map<string, string>();
     if (imagePaths.length) {
       const { data, error: imageError } = await supabase.storage
         .from("product-images")
         .createSignedUrls(imagePaths, 60 * 60);
       if (imageError) {
-        setError(`Products loaded, but image previews failed: ${imageError.message}`);
+        setError(`Products loaded, but some stored image previews failed: ${imageError.message}`);
       } else {
-        const urlByPath = new Map(
+        urlByPath = new Map(
           data?.flatMap((item) =>
             item.path && item.signedUrl ? [[item.path, item.signedUrl] as const] : [],
           ) ?? [],
         );
-        setSignedImages(
-          Object.fromEntries(
-            nextProducts.map((product) => [
-              product.slug,
-              (product.image_urls.length
-                ? product.image_urls
-                : product.image_url
-                  ? [product.image_url]
-                  : []
-              )
-                .map((path) => (/^https?:\/\//.test(path) ? path : (urlByPath.get(path) ?? "")))
-                .filter(Boolean),
-            ]),
-          ),
-        );
       }
-    } else {
-      setSignedImages({});
     }
+    setSignedImages(
+      Object.fromEntries(
+        nextProducts.map((product) => [
+          product.slug,
+          (product.image_urls.length
+            ? product.image_urls
+            : product.image_url
+              ? [product.image_url]
+              : []
+          )
+            .map((path) => (/^https?:\/\//.test(path) ? path : (urlByPath.get(path) ?? "")))
+            .filter(Boolean),
+        ]),
+      ),
+    );
     setLoading(false);
   }, []);
 
@@ -154,9 +188,121 @@ function AdminPage() {
     if (isAdmin) void refreshData();
   }, [isAdmin, refreshData]);
 
+  const refreshUsers = useCallback(async () => {
+    setUsersLoading(true);
+    setError("");
+    const { data, error: usersError } = await supabase
+      .from("users")
+      .select("id,email,full_name,avatar_url,role,created_at,updated_at")
+      .order("created_at", { ascending: false });
+    if (usersError) {
+      setError(`Could not load users: ${usersError.message}`);
+    } else {
+      setUsers(data ?? []);
+    }
+    setUsersLoading(false);
+  }, []);
+
+  useEffect(() => {
+    if (isAdmin && tab === "users") void refreshUsers();
+  }, [isAdmin, refreshUsers, tab]);
+
+  const updateUserRole = async (user: PublicUserRow, role: PublicUserRow["role"]) => {
+    if (role === user.role || !session) return;
+    if (user.id === session.user.id && role !== "admin") {
+      setError("You cannot remove your own admin access from this screen.");
+      return;
+    }
+    const action = role === "admin" ? "grant admin access to" : "remove admin access from";
+    if (!window.confirm(`Are you sure you want to ${action} ${user.email ?? "this user"}?`)) return;
+
+    setSavingRoleFor(user.id);
+    setError("");
+    setNotice("");
+    const { data, error: roleError } = await supabase.functions.invoke("admin-set-role", {
+      body: { userId: user.id, role },
+    });
+    if (roleError || data?.role !== role) {
+      setError(
+        `Could not update the user's role: ${roleError?.message ?? "The change was not confirmed."}`,
+      );
+    } else {
+      setUsers((current) =>
+        current.map((item) => (item.id === user.id ? { ...item, role } : item)),
+      );
+      setNotice(`${user.email ?? "User"} now has the ${role} role.`);
+    }
+    setSavingRoleFor(undefined);
+  };
+
   const signOut = async () => {
     const { error: signOutError } = await supabase.auth.signOut();
     if (signOutError) setError(`Could not sign out: ${signOutError.message}`);
+  };
+
+  const deleteProduct = async (product: ProductRow) => {
+    if (!window.confirm(`Delete “${product.name}”? This cannot be undone.`)) return;
+    setDeletingSlug(product.slug);
+    setError("");
+    const { error: deleteError } = await supabase
+      .from("products")
+      .delete()
+      .eq("slug", product.slug);
+    if (deleteError) {
+      setError(`Could not delete product: ${deleteError.message}`);
+      setDeletingSlug(undefined);
+      return;
+    }
+    const imagePaths = product.image_urls.length
+      ? product.image_urls
+      : product.image_url
+        ? [product.image_url]
+        : [];
+    const storagePaths = imagePaths.filter((path) => !/^https?:\/\//.test(path));
+    if (storagePaths.length) {
+      const { error: storageError } = await supabase.storage
+        .from("product-images")
+        .remove(storagePaths);
+      if (storageError)
+        setNotice(
+          `Product deleted. Some image files could not be removed: ${storageError.message}`,
+        );
+      else setNotice("Product deleted.");
+    } else {
+      setNotice("Product deleted.");
+    }
+    setDeletingSlug(undefined);
+    if (editingSlug === product.slug) {
+      setEditingSlug(undefined);
+      setDraft(emptyDraft);
+    }
+    await refreshData();
+    await queryClient.invalidateQueries({ queryKey: ["catalog"] });
+  };
+
+  const saveStock = async (product: ProductRow) => {
+    const rawQuantity = stockDrafts[product.slug] ?? String(product.quantity);
+    const quantity = Number(rawQuantity);
+    if (!Number.isInteger(quantity) || quantity < 0) {
+      setError("Stock quantity must be a whole number of zero or more.");
+      return;
+    }
+    const { error: updateError } = await supabase
+      .from("products")
+      .update({ quantity, in_stock: quantity > 0, updated_at: new Date().toISOString() })
+      .eq("slug", product.slug);
+    if (updateError) {
+      setError(`Could not update stock: ${updateError.message}`);
+      return;
+    }
+    setProducts((current) =>
+      current.map((item) =>
+        item.slug === product.slug ? { ...item, quantity, in_stock: quantity > 0 } : item,
+      ),
+    );
+    setStockDrafts((current) => ({ ...current, [product.slug]: String(quantity) }));
+    setNotice(`Stock updated for ${product.name}.`);
+    await queryClient.invalidateQueries({ queryKey: ["catalog"] });
   };
 
   const editProduct = (product: ProductRow) => {
@@ -389,511 +535,1127 @@ function AdminPage() {
   });
   const highestMonth = Math.max(...monthlySales.map((month) => month.amount), 1);
 
+  const navigation: { key: AdminTab; label: string; icon: LucideIcon; count?: number }[] = [
+    { key: "overview", label: "Overview", icon: LayoutDashboard },
+    { key: "sales", label: "Sales analytics", icon: LineChart },
+    { key: "products", label: "Products", icon: Package, count: products.length },
+    {
+      key: "inventory",
+      label: "Stock inventory",
+      icon: Boxes,
+      count: products.filter((product) => product.quantity <= 5).length,
+    },
+    { key: "payments", label: "Payments", icon: CreditCard, count: payments.length },
+    { key: "inbox", label: "Support inbox", icon: Mail, count: newMessages },
+    { key: "users", label: "Users", icon: UserCog, count: users.length },
+    { key: "roles", label: "Roles & permissions", icon: KeyRound },
+    { key: "team", label: "Team access", icon: Users },
+  ];
+  const currentLabel = navigation.find((item) => item.key === tab)?.label ?? "Overview";
+
   return (
-    <div className="px-5 pb-8 md:px-0">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <PageHeader title="Admin dashboard" back={false} />
-        <div className="flex items-center gap-3">
-          <span className="hidden text-sm text-muted-foreground sm:block">
-            {session.user.email}
-          </span>
-          <Button variant="outline" size="sm" onClick={signOut}>
-            Sign out
-          </Button>
-        </div>
-      </div>
-      <nav aria-label="Admin sections" className="mt-2 flex flex-wrap gap-2 border-b pb-4">
-        {(
-          [
-            ["overview", "Overview"],
-            ["products", "Products"],
-            ["inbox", `Support inbox${newMessages ? ` (${newMessages})` : ""}`],
-            ["team", "Team access"],
-          ] as const
-        ).map(([key, label]) => (
-          <Button
-            key={key}
-            variant={tab === key ? "default" : "outline"}
-            onClick={() => setTab(key)}
-          >
-            {label}
-          </Button>
-        ))}
-      </nav>
-
-      {(error || notice) && (
-        <p
-          role={error ? "alert" : "status"}
-          className={`mt-4 rounded-xl px-4 py-3 text-sm ${error ? "bg-destructive/10 text-destructive" : "bg-success/10 text-success"}`}
-        >
-          {error || notice}
-        </p>
-      )}
-      {loading && <p className="py-6 text-sm text-muted-foreground">Refreshing dashboard…</p>}
-
-      {tab === "overview" && (
-        <section className="mt-6 space-y-6">
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {[
-              ["Confirmed sales", formatPrice(totalSales)],
-              ["Payments", String(payments.length)],
-              ["Products", String(products.length)],
-              ["New messages", String(newMessages)],
-            ].map(([label, value]) => (
-              <article
-                key={label}
-                className="rounded-2xl border border-border/70 bg-card p-5 shadow-soft"
-              >
-                <p className="text-sm text-muted-foreground">{label}</p>
-                <p className="mt-2 font-display text-3xl font-semibold">{value}</p>
-              </article>
-            ))}
+    <div className="min-h-[calc(100vh-5rem)] bg-muted/20 px-3 pb-10 pt-4 sm:px-5 sm:pt-6 lg:px-8">
+      <div className="mx-auto max-w-[1600px]">
+        <header className="mb-5 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border/70 bg-card px-4 py-4 shadow-soft sm:px-6">
+          <div className="min-w-0">
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gold">
+              Catalyst · Administration
+            </p>
+            <h1 className="mt-1 font-display text-2xl font-semibold tracking-tight sm:text-3xl">
+              {currentLabel}
+            </h1>
           </div>
-          <section className="rounded-2xl border border-border/70 bg-card p-5 shadow-soft">
-            <h2 className="font-display text-2xl font-semibold">Confirmed sales · last 6 months</h2>
-            <div
-              role="img"
-              aria-label="Monthly confirmed sales for the last six months"
-              className="mt-5 grid h-48 grid-cols-6 items-end gap-3"
-            >
-              {monthlySales.map((month) => (
-                <div
-                  key={month.label}
-                  className="flex h-full min-w-0 flex-col items-center justify-end gap-2"
-                >
-                  <span className="truncate text-center text-[10px] text-muted-foreground sm:text-xs">
-                    {formatPrice(month.amount)}
-                  </span>
-                  <div className="flex h-28 w-full items-end rounded-t-lg bg-secondary">
-                    <div
-                      className="w-full rounded-t-lg bg-gold transition-[height]"
-                      style={{
-                        height: `${month.amount ? Math.max(8, (month.amount / highestMonth) * 100) : 0}%`,
-                      }}
-                    />
-                  </div>
-                  <span className="text-xs text-muted-foreground">{month.label}</span>
-                </div>
-              ))}
-            </div>
-          </section>
-          <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(20rem,0.8fr)]">
-            <section className="rounded-2xl border border-border/70 bg-card p-5 shadow-soft">
-              <div className="flex items-center justify-between gap-3">
-                <h2 className="font-display text-2xl font-semibold">Recent confirmed payments</h2>
-                <Button variant="ghost" onClick={() => setTab("overview")}>
-                  Refresh
-                </Button>
-              </div>
-              {payments.length ? (
-                <ul className="mt-4 divide-y">
-                  {payments.slice(0, 8).map((payment) => (
-                    <li
-                      key={payment.reference}
-                      className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm"
-                    >
-                      <span className="min-w-0">
-                        <span className="block break-all font-medium">{payment.reference}</span>
-                        <span className="text-xs text-muted-foreground">
-                          {formatDate(payment.paid_at)} ·{" "}
-                          {payment.source === "paystack" ? "Verified Paystack" : "Admin reconciled"}
-                        </span>
-                      </span>
-                      <span className="font-semibold">
-                        {formatPrice(payment.amount_cents / 100)}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="mt-4 text-sm text-muted-foreground">
-                  No confirmed payments have been recorded yet.
-                </p>
-              )}
-            </section>
-            <form
-              onSubmit={recordManualPayment}
-              className="space-y-4 rounded-2xl border border-border/70 bg-card p-5 shadow-soft"
-            >
-              <div>
-                <h2 className="font-display text-2xl font-semibold">Reconcile a payment</h2>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  Record only payments you have independently confirmed.
-                </p>
-              </div>
-              <label className="block space-y-1.5 text-sm font-medium">
-                Payment reference
-                <Input
-                  required
-                  maxLength={160}
-                  value={manualReference}
-                  onChange={(event) => setManualReference(event.target.value)}
-                  className="bg-background"
-                />
-              </label>
-              <label className="block space-y-1.5 text-sm font-medium">
-                Confirmed amount (NGN)
-                <Input
-                  type="number"
-                  min="0.01"
-                  step="0.01"
-                  required
-                  value={manualAmount}
-                  onChange={(event) => setManualAmount(event.target.value)}
-                  className="bg-background"
-                />
-              </label>
-              <label className="block space-y-1.5 text-sm font-medium">
-                Customer email (optional)
-                <Input
-                  type="email"
-                  maxLength={254}
-                  value={manualEmail}
-                  onChange={(event) => setManualEmail(event.target.value)}
-                  className="bg-background"
-                />
-              </label>
-              <label className="block space-y-1.5 text-sm font-medium">
-                Payment date
-                <Input
-                  type="date"
-                  required
-                  value={manualDate}
-                  onChange={(event) => setManualDate(event.target.value)}
-                  className="bg-background"
-                />
-              </label>
-              <Button type="submit" className="w-full rounded-full">
-                Record confirmed payment
-              </Button>
-            </form>
+          <div className="flex max-w-full items-center gap-3">
+            <span className="hidden max-w-52 truncate text-sm text-muted-foreground md:block">
+              {session.user.email}
+            </span>
+            <Button variant="outline" size="sm" className="shrink-0" onClick={signOut}>
+              Sign out
+            </Button>
           </div>
-          <p className="text-xs leading-relaxed text-muted-foreground">
-            Sales totals include only verified Paystack webhook events and payments manually
-            confirmed by an admin. Hosted payment redirects are not treated as proof of payment.
-          </p>
-        </section>
-      )}
-
-      {tab === "products" && (
-        <section className="mt-6 space-y-5">
-          <form
-            onSubmit={saveProduct}
-            className="space-y-4 rounded-2xl border border-border/70 bg-card p-5 shadow-soft sm:p-6"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h2 className="font-display text-2xl font-semibold">
-                  {editingSlug ? "Edit product" : "Add a product"}
-                </h2>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  Manage price, stock, category and up to 10 product photos.
-                </p>
-              </div>
-              {editingSlug && (
-                <Button
+        </header>
+        <div className="grid min-w-0 gap-5 lg:grid-cols-[15rem_minmax(0,1fr)] xl:gap-7">
+          <aside className="min-w-0 lg:sticky lg:top-5 lg:h-fit">
+            <nav
+              aria-label="Admin sections"
+              className="flex gap-2 overflow-x-auto rounded-2xl border border-border/70 bg-card p-2 shadow-soft lg:block lg:space-y-1 lg:overflow-visible lg:p-3"
+            >
+              <p className="hidden px-3 pb-2 pt-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground lg:block">
+                Workspace
+              </p>
+              {navigation.map(({ key, label, icon: Icon, count }) => (
+                <button
+                  key={key}
                   type="button"
-                  variant="outline"
-                  onClick={() => {
-                    setEditingSlug(undefined);
-                    setDraft(emptyDraft);
-                  }}
+                  aria-current={tab === key ? "page" : undefined}
+                  onClick={() => setTab(key)}
+                  className={`flex min-h-11 shrink-0 items-center gap-3 rounded-xl px-3 text-left text-sm font-medium transition-colors lg:w-full ${tab === key ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:bg-muted hover:text-foreground"}`}
                 >
-                  Cancel edit
-                </Button>
-              )}
-            </div>
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              <label className="space-y-1.5 text-sm font-medium">
-                Product name
-                <Input
-                  required
-                  maxLength={160}
-                  value={draft.name}
-                  onChange={(event) =>
-                    setDraft((current) => ({
-                      ...current,
-                      name: event.target.value,
-                      slug: editingSlug ? current.slug : slugify(event.target.value),
-                    }))
-                  }
-                  className="bg-background"
-                />
-              </label>
-              <label className="space-y-1.5 text-sm font-medium">
-                Category
-                <select
-                  required
-                  value={draft.category}
-                  onChange={(event) =>
-                    setDraft((current) => ({ ...current, category: event.target.value }))
-                  }
-                  className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
-                >
-                  <option value="">Choose category</option>
-                  {categories.map((category) => (
-                    <option key={category.slug} value={category.slug}>
-                      {category.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="space-y-1.5 text-sm font-medium">
-                Price (NGN)
-                <Input
-                  type="number"
-                  min="0.01"
-                  step="0.01"
-                  required
-                  value={draft.price}
-                  onChange={(event) =>
-                    setDraft((current) => ({ ...current, price: event.target.value }))
-                  }
-                  className="bg-background"
-                />
-              </label>
-              <label className="space-y-1.5 text-sm font-medium">
-                Available quantity
-                <Input
-                  type="number"
-                  min="0"
-                  step="1"
-                  required
-                  value={draft.quantity}
-                  onChange={(event) =>
-                    setDraft((current) => ({ ...current, quantity: event.target.value }))
-                  }
-                  className="bg-background"
-                />
-              </label>
-              <label className="space-y-1.5 text-sm font-medium sm:col-span-2">
-                Description
-                <Textarea
-                  maxLength={5000}
-                  rows={3}
-                  value={draft.description}
-                  onChange={(event) =>
-                    setDraft((current) => ({ ...current, description: event.target.value }))
-                  }
-                  className="bg-background"
-                />
-              </label>
-              <label className="space-y-1.5 text-sm font-medium sm:col-span-2 lg:col-span-3">
-                Product photos (JPG, PNG or WEBP; up to 10, 5MB each)
-                <Input
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp"
-                  multiple
-                  onChange={(event) =>
-                    setDraft((current) => ({
-                      ...current,
-                      files: [...current.files, ...Array.from(event.target.files ?? [])],
-                    }))
-                  }
-                  className="h-auto min-h-11 bg-background py-2"
-                />
-              </label>
-            </div>
-            {(draft.images.length > 0 || draft.files.length > 0) && (
-              <div className="flex flex-wrap gap-2">
-                {draft.images.map((path) => (
-                  <button
-                    key={path}
-                    type="button"
-                    onClick={() =>
-                      setDraft((current) => ({
-                        ...current,
-                        images: current.images.filter((image) => image !== path),
-                      }))
-                    }
-                    className="rounded-full bg-secondary px-3 py-1.5 text-xs"
-                  >
-                    Remove {path.split("/").at(-1)}
-                  </button>
-                ))}
-                {draft.files.map((file, index) => (
-                  <button
-                    key={`${file.name}-${index}`}
-                    type="button"
-                    onClick={() =>
-                      setDraft((current) => ({
-                        ...current,
-                        files: current.files.filter((_, itemIndex) => itemIndex !== index),
-                      }))
-                    }
-                    className="rounded-full bg-accent px-3 py-1.5 text-xs"
-                  >
-                    New: {file.name} · remove
-                  </button>
-                ))}
+                  <Icon aria-hidden="true" className="h-4 w-4 shrink-0" />
+                  <span className="whitespace-nowrap lg:flex-1">{label}</span>
+                  {count ? (
+                    <span
+                      className={`min-w-6 rounded-full px-1.5 py-0.5 text-center text-[11px] ${tab === key ? "bg-primary-foreground/15 text-primary-foreground" : "bg-muted text-muted-foreground"}`}
+                    >
+                      {count}
+                    </span>
+                  ) : null}
+                </button>
+              ))}
+              <div className="hidden border-t px-3 pb-1 pt-4 lg:block">
+                <p className="flex items-center gap-2 text-xs text-muted-foreground">
+                  <ShieldCheck className="h-4 w-4 text-gold" /> Admin access enabled
+                </p>
               </div>
-            )}
-            <div className="flex flex-wrap gap-x-6 gap-y-3 text-sm">
-              <label className="flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  checked={draft.featured}
-                  onChange={(event) =>
-                    setDraft((current) => ({ ...current, featured: event.target.checked }))
-                  }
-                />{" "}
-                Feature on home page
-              </label>
-              <label className="flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  checked={draft.promotionEnabled}
-                  onChange={(event) =>
-                    setDraft((current) => ({ ...current, promotionEnabled: event.target.checked }))
-                  }
-                />{" "}
-                Publish a storefront promotion popup
-              </label>
-            </div>
-            {!editingSlug && draft.name && (
-              <p className="text-xs text-muted-foreground">
-                Product URL: /product/{slugify(draft.name)}
+            </nav>
+          </aside>
+          <main className="min-w-0">
+            {(error || notice) && (
+              <p
+                role={error ? "alert" : "status"}
+                className={`mt-4 rounded-xl px-4 py-3 text-sm ${error ? "bg-destructive/10 text-destructive" : "bg-success/10 text-success"}`}
+              >
+                {error || notice}
               </p>
             )}
-            <Button type="submit" disabled={saving} className="rounded-full">
-              {saving ? "Saving product…" : editingSlug ? "Save changes" : "Add product"}
-            </Button>
-          </form>
-          <div className="overflow-hidden rounded-2xl border border-border/70 bg-card shadow-soft">
-            <div className="flex items-center justify-between p-5">
-              <h2 className="font-display text-2xl font-semibold">Products ({products.length})</h2>
-              <Button variant="outline" size="sm" onClick={() => void refreshData()}>
-                Refresh
-              </Button>
-            </div>
-            <ul className="divide-y">
-              {products.map((product) => {
-                const preview = signedImages[product.slug]?.[0];
-                return (
-                  <li key={product.id} className="flex flex-wrap items-center gap-4 p-4 sm:p-5">
-                    {preview ? (
-                      <img src={preview} alt="" className="h-16 w-16 rounded-xl object-cover" />
-                    ) : (
-                      <span className="grid h-16 w-16 place-items-center rounded-xl bg-secondary text-xs text-muted-foreground">
-                        No photo
-                      </span>
-                    )}
-                    <div className="min-w-0 flex-1">
-                      <p className="break-words font-semibold">{product.name}</p>
-                      <p className="text-sm text-muted-foreground">
-                        {formatPrice(product.price_cents / 100)} · {product.quantity} available ·{" "}
-                        {product.image_urls.length || (product.image_url ? 1 : 0)} photos
+            {loading && <p className="py-6 text-sm text-muted-foreground">Refreshing dashboard…</p>}
+
+            {tab === "overview" && (
+              <section className="mt-6 space-y-6">
+                <div className="grid gap-3 min-[380px]:grid-cols-2 sm:gap-4 lg:grid-cols-4">
+                  {[
+                    ["Confirmed sales", formatPrice(totalSales)],
+                    ["Payments", String(payments.length)],
+                    ["Products", String(products.length)],
+                    ["New messages", String(newMessages)],
+                  ].map(([label, value]) => (
+                    <article
+                      key={label}
+                      className="rounded-2xl border border-border/70 bg-card p-5 shadow-soft"
+                    >
+                      <p className="text-sm text-muted-foreground">{label}</p>
+                      <p className="mt-2 font-display text-3xl font-semibold">{value}</p>
+                    </article>
+                  ))}
+                </div>
+                <section className="rounded-2xl border border-border/70 bg-card p-5 shadow-soft">
+                  <h2 className="font-display text-2xl font-semibold">
+                    Confirmed sales · last 6 months
+                  </h2>
+                  <div
+                    role="img"
+                    aria-label="Monthly confirmed sales for the last six months"
+                    className="mt-5 grid h-48 grid-cols-6 items-end gap-3"
+                  >
+                    {monthlySales.map((month) => (
+                      <div
+                        key={month.label}
+                        className="flex h-full min-w-0 flex-col items-center justify-end gap-2"
+                      >
+                        <span className="truncate text-center text-[10px] text-muted-foreground sm:text-xs">
+                          {formatPrice(month.amount)}
+                        </span>
+                        <div className="flex h-28 w-full items-end rounded-t-lg bg-secondary">
+                          <div
+                            className="w-full rounded-t-lg bg-gold transition-[height]"
+                            style={{
+                              height: `${month.amount ? Math.max(8, (month.amount / highestMonth) * 100) : 0}%`,
+                            }}
+                          />
+                        </div>
+                        <span className="text-xs text-muted-foreground">{month.label}</span>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              </section>
+            )}
+
+            {tab === "sales" && (
+              <section className="mt-6 space-y-5">
+                <div>
+                  <h2 className="font-display text-2xl font-semibold">Sales analytics</h2>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    Confirmed payments recorded by Paystack webhooks or reconciled by an admin.
+                  </p>
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                  {[
+                    ["Confirmed revenue", formatPrice(totalSales), "Verified and reconciled"],
+                    ["Transactions", String(payments.length), "All confirmed payments"],
+                    [
+                      "Average payment",
+                      payments.length ? formatPrice(totalSales / payments.length) : formatPrice(0),
+                      "Per confirmed payment",
+                    ],
+                    [
+                      "Paystack verified",
+                      String(payments.filter((payment) => payment.source === "paystack").length),
+                      "Webhook-confirmed",
+                    ],
+                  ].map(([label, value, detail]) => (
+                    <article
+                      key={label}
+                      className="min-w-0 rounded-2xl border border-border/70 bg-card p-4 shadow-soft sm:p-5"
+                    >
+                      <p className="text-sm text-muted-foreground">{label}</p>
+                      <p className="mt-2 break-words font-display text-2xl font-semibold sm:text-3xl">
+                        {value}
                       </p>
-                      <p className="text-xs text-muted-foreground">
-                        {product.promotion_enabled ? "Promotion published" : "No promotion"}
+                      <p className="mt-1 text-xs text-muted-foreground">{detail}</p>
+                    </article>
+                  ))}
+                </div>
+                <section className="rounded-2xl border border-border/70 bg-card p-4 shadow-soft sm:p-6">
+                  <div className="flex flex-wrap items-end justify-between gap-2">
+                    <div>
+                      <h3 className="font-display text-xl font-semibold">Revenue by month</h3>
+                      <p className="mt-1 text-sm text-muted-foreground">
+                        Last six months · NGN collected
                       </p>
                     </div>
-                    <Button variant="outline" size="sm" onClick={() => editProduct(product)}>
-                      Edit
-                    </Button>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        </section>
-      )}
-
-      {tab === "inbox" && (
-        <section className="mt-6 space-y-4">
-          <h2 className="font-display text-2xl font-semibold">
-            Customer messages ({messages.length})
-          </h2>
-          {messages.length ? (
-            messages.map((message) => (
-              <article
-                key={message.id}
-                className="rounded-2xl border border-border/70 bg-card p-5 shadow-soft"
-              >
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="font-semibold">{message.subject}</p>
-                    <p className="mt-1 break-all text-sm">
-                      {message.sender_name} ·{" "}
-                      <a
-                        className="underline underline-offset-2"
-                        href={`mailto:${message.sender_email}`}
+                    <span className="text-xs text-muted-foreground">
+                      {payments.length} transactions
+                    </span>
+                  </div>
+                  <div
+                    role="img"
+                    aria-label="Confirmed monthly revenue for the last six months"
+                    className="mt-6 grid h-56 grid-cols-3 items-end gap-x-3 gap-y-5 sm:grid-cols-6 sm:gap-4"
+                  >
+                    {monthlySales.map((month) => (
+                      <div
+                        key={month.label}
+                        className="flex h-24 min-w-0 flex-col items-center justify-end gap-2 sm:h-44"
                       >
-                        {message.sender_email}
-                      </a>
-                    </p>
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      {formatDate(message.created_at)}
+                        <span className="max-w-full truncate text-center text-[10px] text-muted-foreground sm:text-xs">
+                          {formatPrice(month.amount)}
+                        </span>
+                        <div className="flex h-16 w-full max-w-14 items-end rounded-t-lg bg-secondary sm:h-32">
+                          <div
+                            className="w-full rounded-t-lg bg-gold transition-[height]"
+                            style={{
+                              height: `${month.amount ? Math.max(8, (month.amount / highestMonth) * 100) : 0}%`,
+                            }}
+                          />
+                        </div>
+                        <span className="text-xs text-muted-foreground">{month.label}</span>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  {(["paystack", "manual"] as const).map((source) => {
+                    const sourcePayments = payments.filter((payment) => payment.source === source);
+                    const sourceTotal =
+                      sourcePayments.reduce((sum, payment) => sum + payment.amount_cents, 0) / 100;
+                    return (
+                      <article
+                        key={source}
+                        className="rounded-2xl border border-border/70 bg-card p-5"
+                      >
+                        <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                          {source === "paystack" ? "Verified Paystack" : "Admin reconciled"}
+                        </p>
+                        <p className="mt-2 font-display text-2xl font-semibold">
+                          {formatPrice(sourceTotal)}
+                        </p>
+                        <p className="mt-1 text-sm text-muted-foreground">
+                          {sourcePayments.length} confirmed{" "}
+                          {sourcePayments.length === 1 ? "payment" : "payments"}
+                        </p>
+                      </article>
+                    );
+                  })}
+                </div>
+                <p className="rounded-xl bg-accent/50 px-4 py-3 text-xs leading-relaxed text-muted-foreground">
+                  Amounts are confirmed in NGN. Storefront currency display is an estimate and does
+                  not change the Paystack charge currency.
+                </p>
+              </section>
+            )}
+
+            {tab === "payments" && (
+              <section className="mt-6 space-y-5">
+                <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(20rem,0.8fr)]">
+                  <section className="rounded-2xl border border-border/70 bg-card p-5 shadow-soft">
+                    <div className="flex items-center justify-between gap-3">
+                      <h2 className="font-display text-2xl font-semibold">
+                        Recent confirmed payments
+                      </h2>
+                      <Button variant="ghost" onClick={() => void refreshData()} className="gap-2">
+                        <RefreshCw className="h-4 w-4" />
+                        Refresh
+                      </Button>
+                    </div>
+                    {payments.length ? (
+                      <ul className="mt-4 divide-y">
+                        {payments.slice(0, 8).map((payment) => (
+                          <li
+                            key={payment.reference}
+                            className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm"
+                          >
+                            <span className="min-w-0">
+                              <span className="block break-all font-medium">
+                                {payment.reference}
+                              </span>
+                              <span className="text-xs text-muted-foreground">
+                                {formatDate(payment.paid_at)} ·{" "}
+                                {payment.source === "paystack"
+                                  ? "Verified Paystack"
+                                  : "Admin reconciled"}
+                              </span>
+                            </span>
+                            <span className="font-semibold">
+                              {formatPrice(payment.amount_cents / 100)}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="mt-4 text-sm text-muted-foreground">
+                        No confirmed payments have been recorded yet.
+                      </p>
+                    )}
+                  </section>
+                  <form
+                    onSubmit={recordManualPayment}
+                    className="space-y-4 rounded-2xl border border-border/70 bg-card p-5 shadow-soft"
+                  >
+                    <div>
+                      <h2 className="font-display text-2xl font-semibold">Reconcile a payment</h2>
+                      <p className="mt-1 text-sm text-muted-foreground">
+                        Record only payments you have independently confirmed.
+                      </p>
+                    </div>
+                    <label className="block space-y-1.5 text-sm font-medium">
+                      Payment reference
+                      <Input
+                        required
+                        maxLength={160}
+                        value={manualReference}
+                        onChange={(event) => setManualReference(event.target.value)}
+                        className="bg-background"
+                      />
+                    </label>
+                    <label className="block space-y-1.5 text-sm font-medium">
+                      Confirmed amount (NGN)
+                      <Input
+                        type="number"
+                        min="0.01"
+                        step="0.01"
+                        required
+                        value={manualAmount}
+                        onChange={(event) => setManualAmount(event.target.value)}
+                        className="bg-background"
+                      />
+                    </label>
+                    <label className="block space-y-1.5 text-sm font-medium">
+                      Customer email (optional)
+                      <Input
+                        type="email"
+                        maxLength={254}
+                        value={manualEmail}
+                        onChange={(event) => setManualEmail(event.target.value)}
+                        className="bg-background"
+                      />
+                    </label>
+                    <label className="block space-y-1.5 text-sm font-medium">
+                      Payment date
+                      <Input
+                        type="date"
+                        required
+                        value={manualDate}
+                        onChange={(event) => setManualDate(event.target.value)}
+                        className="bg-background"
+                      />
+                    </label>
+                    <Button type="submit" className="w-full rounded-full">
+                      Record confirmed payment
+                    </Button>
+                  </form>
+                </div>
+                <p className="text-xs leading-relaxed text-muted-foreground">
+                  Sales totals include only verified Paystack webhook events and payments manually
+                  confirmed by an admin. Hosted payment redirects are not treated as proof of
+                  payment.
+                </p>
+              </section>
+            )}
+
+            {tab === "products" && (
+              <section className="mt-6 space-y-5">
+                <div className="flex flex-wrap items-end justify-between gap-3">
+                  <div>
+                    <h2 className="font-display text-2xl font-semibold">Product catalogue</h2>
+                    <p className="mt-1 text-sm text-muted-foreground">
+                      Create, update, and remove products shown in your storefront.
                     </p>
                   </div>
-                  <select
-                    aria-label={`Status for ${message.subject}`}
-                    value={message.status}
-                    onChange={(event) =>
-                      void updateMessageStatus(message, event.target.value as MessageRow["status"])
-                    }
-                    className="h-9 rounded-md border border-input bg-background px-2 text-sm"
-                  >
-                    <option value="new">New</option>
-                    <option value="in_progress">In progress</option>
-                    <option value="resolved">Resolved</option>
-                  </select>
+                  <span className="rounded-full bg-secondary px-3 py-1.5 text-xs font-medium">
+                    {products.length} total products
+                  </span>
                 </div>
-                <p className="mt-4 whitespace-pre-wrap break-words text-sm leading-relaxed">
-                  {message.message}
-                </p>
-              </article>
-            ))
-          ) : (
-            <p className="rounded-2xl bg-card p-6 text-sm text-muted-foreground">
-              No customer messages yet.
-            </p>
-          )}
-        </section>
-      )}
+                <form
+                  onSubmit={saveProduct}
+                  className="space-y-5 rounded-2xl border border-border/70 bg-card p-4 shadow-soft sm:p-6 lg:p-7"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <h2 className="font-display text-2xl font-semibold">
+                        {editingSlug ? "Edit product" : "Add a product"}
+                      </h2>
+                      <p className="mt-1 text-sm text-muted-foreground">
+                        Manage price, stock, category and up to 10 product photos.
+                      </p>
+                    </div>
+                    {editingSlug && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => {
+                          setEditingSlug(undefined);
+                          setDraft(emptyDraft);
+                        }}
+                      >
+                        Cancel edit
+                      </Button>
+                    )}
+                  </div>
+                  <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    <label className="space-y-1.5 text-sm font-medium">
+                      Product name
+                      <Input
+                        required
+                        maxLength={160}
+                        value={draft.name}
+                        onChange={(event) =>
+                          setDraft((current) => ({
+                            ...current,
+                            name: event.target.value,
+                            slug: editingSlug ? current.slug : slugify(event.target.value),
+                          }))
+                        }
+                        className="bg-background"
+                      />
+                    </label>
+                    <label className="space-y-1.5 text-sm font-medium">
+                      Category
+                      <select
+                        required
+                        value={draft.category}
+                        onChange={(event) =>
+                          setDraft((current) => ({ ...current, category: event.target.value }))
+                        }
+                        className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+                      >
+                        <option value="">Choose category</option>
+                        {categories.map((category) => (
+                          <option key={category.slug} value={category.slug}>
+                            {category.name}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="space-y-1.5 text-sm font-medium">
+                      Price (NGN)
+                      <Input
+                        type="number"
+                        min="0.01"
+                        step="0.01"
+                        required
+                        value={draft.price}
+                        onChange={(event) =>
+                          setDraft((current) => ({ ...current, price: event.target.value }))
+                        }
+                        className="bg-background"
+                      />
+                    </label>
+                    <label className="space-y-1.5 text-sm font-medium">
+                      Available quantity
+                      <Input
+                        type="number"
+                        min="0"
+                        step="1"
+                        required
+                        value={draft.quantity}
+                        onChange={(event) =>
+                          setDraft((current) => ({ ...current, quantity: event.target.value }))
+                        }
+                        className="bg-background"
+                      />
+                    </label>
+                    <label className="space-y-1.5 text-sm font-medium sm:col-span-2">
+                      Description
+                      <Textarea
+                        maxLength={5000}
+                        rows={3}
+                        value={draft.description}
+                        onChange={(event) =>
+                          setDraft((current) => ({ ...current, description: event.target.value }))
+                        }
+                        className="bg-background"
+                      />
+                    </label>
+                    <label className="space-y-1.5 text-sm font-medium sm:col-span-2 lg:col-span-3">
+                      Product photos (JPG, PNG or WEBP; up to 10, 5MB each)
+                      <Input
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        multiple
+                        onChange={(event) =>
+                          setDraft((current) => ({
+                            ...current,
+                            files: [...current.files, ...Array.from(event.target.files ?? [])],
+                          }))
+                        }
+                        className="h-auto min-h-11 bg-background py-2"
+                      />
+                    </label>
+                  </div>
+                  {(draft.images.length > 0 || draft.files.length > 0) && (
+                    <div className="flex flex-wrap gap-2">
+                      {draft.images.map((path) => (
+                        <button
+                          key={path}
+                          type="button"
+                          onClick={() =>
+                            setDraft((current) => ({
+                              ...current,
+                              images: current.images.filter((image) => image !== path),
+                            }))
+                          }
+                          className="rounded-full bg-secondary px-3 py-1.5 text-xs"
+                        >
+                          Remove {path.split("/").at(-1)}
+                        </button>
+                      ))}
+                      {draft.files.map((file, index) => (
+                        <button
+                          key={`${file.name}-${index}`}
+                          type="button"
+                          onClick={() =>
+                            setDraft((current) => ({
+                              ...current,
+                              files: current.files.filter((_, itemIndex) => itemIndex !== index),
+                            }))
+                          }
+                          className="rounded-full bg-accent px-3 py-1.5 text-xs"
+                        >
+                          New: {file.name} · remove
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  <div className="flex flex-wrap gap-x-6 gap-y-3 text-sm">
+                    <label className="flex items-center gap-2">
+                      <input
+                        type="checkbox"
+                        checked={draft.featured}
+                        onChange={(event) =>
+                          setDraft((current) => ({ ...current, featured: event.target.checked }))
+                        }
+                      />{" "}
+                      Feature on home page
+                    </label>
+                    <label className="flex items-center gap-2">
+                      <input
+                        type="checkbox"
+                        checked={draft.promotionEnabled}
+                        onChange={(event) =>
+                          setDraft((current) => ({
+                            ...current,
+                            promotionEnabled: event.target.checked,
+                          }))
+                        }
+                      />{" "}
+                      Publish a storefront promotion popup
+                    </label>
+                  </div>
+                  {!editingSlug && draft.name && (
+                    <p className="text-xs text-muted-foreground">
+                      Product URL: /product/{slugify(draft.name)}
+                    </p>
+                  )}
+                  <Button type="submit" disabled={saving} className="w-full rounded-full sm:w-auto">
+                    {saving ? "Saving product…" : editingSlug ? "Save changes" : "Add product"}
+                  </Button>
+                </form>
+                <div className="overflow-hidden rounded-2xl border border-border/70 bg-card shadow-soft">
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-b bg-muted/20 p-4 sm:p-5">
+                    <h2 className="font-display text-2xl font-semibold">
+                      Products ({products.length})
+                    </h2>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => void refreshData()}
+                      className="gap-2"
+                    >
+                      <RefreshCw className="h-4 w-4" />
+                      Refresh
+                    </Button>
+                  </div>
+                  <ul className="divide-y">
+                    {products.map((product) => {
+                      const preview = signedImages[product.slug]?.[0];
+                      return (
+                        <li
+                          key={product.id}
+                          className="flex min-w-0 flex-wrap items-center gap-3 p-4 sm:gap-4 sm:p-5"
+                        >
+                          {preview ? (
+                            <img
+                              src={preview}
+                              alt=""
+                              className="h-16 w-16 rounded-xl object-cover"
+                            />
+                          ) : (
+                            <span className="grid h-16 w-16 place-items-center rounded-xl bg-secondary text-xs text-muted-foreground">
+                              No photo
+                            </span>
+                          )}
+                          <div className="min-w-0 flex-1">
+                            <p className="break-words font-semibold">{product.name}</p>
+                            <p className="text-sm text-muted-foreground">
+                              {formatPrice(product.price_cents / 100)} · {product.quantity}{" "}
+                              available · {product.image_urls.length || (product.image_url ? 1 : 0)}{" "}
+                              photos
+                            </p>
+                            <p className="text-xs text-muted-foreground">
+                              {product.promotion_enabled ? "Promotion published" : "No promotion"}
+                            </p>
+                          </div>
+                          <div className="ml-auto flex w-full gap-2 sm:w-auto">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className="flex-1 sm:flex-none"
+                              onClick={() => editProduct(product)}
+                            >
+                              Edit
+                            </Button>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className="gap-1.5 text-destructive hover:text-destructive"
+                              disabled={deletingSlug === product.slug}
+                              onClick={() => void deleteProduct(product)}
+                            >
+                              <Trash2 className="h-4 w-4" />
+                              <span>{deletingSlug === product.slug ? "Deleting…" : "Delete"}</span>
+                            </Button>
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              </section>
+            )}
 
-      {tab === "team" && (
-        <section className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,0.8fr)]">
-          <form
-            onSubmit={inviteAdmin}
-            className="space-y-4 rounded-2xl border border-border/70 bg-card p-5 shadow-soft sm:p-6"
-          >
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-gold">
-                Team access
-              </p>
-              <h2 className="mt-2 font-display text-2xl font-semibold">Invite an admin</h2>
-              <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-                Send a private setup link to a new admin. They’ll confirm their name, phone and
-                password through the invitation.
-              </p>
-            </div>
-            <label className="block space-y-1.5 text-sm font-medium">
-              Admin email
-              <Input
-                type="email"
-                autoComplete="email"
-                maxLength={254}
-                required
-                value={adminEmail}
-                onChange={(event) => setAdminEmail(event.target.value)}
-                className="h-11 bg-background"
-              />
-            </label>
-            <Button type="submit" disabled={invitingAdmin} className="rounded-full">
-              {invitingAdmin ? "Sending invitation…" : "Send admin invitation"}
-            </Button>
-          </form>
-          <aside className="rounded-2xl bg-accent/60 p-5 sm:p-6">
-            <h3 className="font-display text-xl font-semibold">Private by design</h3>
-            <ul className="mt-3 list-inside list-disc space-y-2 text-sm leading-relaxed text-muted-foreground">
-              <li>Customer sign-up never grants admin access.</li>
-              <li>Only a signed-in admin can send invitations.</li>
-              <li>New admins must use their emailed, one-time setup link.</li>
-            </ul>
-          </aside>
-        </section>
-      )}
+            {tab === "inventory" &&
+              (() => {
+                const filteredProducts = products.filter((product) => {
+                  const matchesSearch = `${product.name} ${product.slug}`
+                    .toLowerCase()
+                    .includes(inventorySearch.toLowerCase());
+                  const matchesFilter =
+                    inventoryFilter === "all" ||
+                    (inventoryFilter === "out"
+                      ? product.quantity === 0
+                      : product.quantity > 0 && product.quantity <= 5);
+                  return matchesSearch && matchesFilter;
+                });
+                const lowStockCount = products.filter(
+                  (product) => product.quantity > 0 && product.quantity <= 5,
+                ).length;
+                const outOfStockCount = products.filter((product) => product.quantity === 0).length;
+                return (
+                  <section className="mt-6 space-y-5">
+                    <div className="grid gap-3 sm:grid-cols-3">
+                      {[
+                        ["Tracked products", products.length, Package],
+                        ["Low stock", lowStockCount, Boxes],
+                        ["Out of stock", outOfStockCount, CreditCard],
+                      ].map(([label, value, Icon]) => {
+                        const MetricIcon = Icon as typeof Package;
+                        return (
+                          <article
+                            key={String(label)}
+                            className="flex items-center gap-4 rounded-2xl border border-border/70 bg-card p-4 shadow-soft sm:p-5"
+                          >
+                            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-accent text-gold">
+                              <MetricIcon className="h-5 w-5" />
+                            </span>
+                            <div>
+                              <p className="text-sm text-muted-foreground">{label as string}</p>
+                              <p className="mt-0.5 font-display text-2xl font-semibold">
+                                {value as number}
+                              </p>
+                            </div>
+                          </article>
+                        );
+                      })}
+                    </div>
+                    <section className="overflow-hidden rounded-2xl border border-border/70 bg-card shadow-soft">
+                      <div className="space-y-4 border-b bg-muted/20 p-4 sm:p-5">
+                        <div className="flex flex-wrap items-end justify-between gap-3">
+                          <div>
+                            <h2 className="font-display text-2xl font-semibold">Stock control</h2>
+                            <p className="mt-1 text-sm text-muted-foreground">
+                              Update available quantities and spot products that need restocking.
+                            </p>
+                          </div>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="gap-2"
+                            onClick={() => void refreshData()}
+                          >
+                            <RefreshCw className="h-4 w-4" />
+                            Refresh
+                          </Button>
+                        </div>
+                        <div className="flex flex-col gap-2 sm:flex-row">
+                          <label className="relative min-w-0 flex-1">
+                            <Search
+                              aria-hidden="true"
+                              className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+                            />
+                            <Input
+                              value={inventorySearch}
+                              onChange={(event) => setInventorySearch(event.target.value)}
+                              placeholder="Search products"
+                              aria-label="Search inventory"
+                              className="bg-background pl-9"
+                            />
+                          </label>
+                          <div
+                            className="flex gap-2 overflow-x-auto"
+                            aria-label="Inventory filters"
+                          >
+                            {(
+                              [
+                                ["all", "All stock"],
+                                ["low", "Low stock"],
+                                ["out", "Out of stock"],
+                              ] as const
+                            ).map(([value, label]) => (
+                              <button
+                                type="button"
+                                key={value}
+                                onClick={() => setInventoryFilter(value)}
+                                aria-pressed={inventoryFilter === value}
+                                className={`shrink-0 rounded-lg border px-3 py-2 text-xs font-medium transition-colors ${inventoryFilter === value ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background text-muted-foreground hover:text-foreground"}`}
+                              >
+                                {label}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+                      {filteredProducts.length ? (
+                        <ul className="divide-y">
+                          {filteredProducts.map((product) => {
+                            const quantity = stockDrafts[product.slug] ?? String(product.quantity);
+                            const status =
+                              product.quantity === 0
+                                ? "Out of stock"
+                                : product.quantity <= 5
+                                  ? "Low stock"
+                                  : "In stock";
+                            const statusTone =
+                              product.quantity === 0
+                                ? "bg-destructive/10 text-destructive"
+                                : product.quantity <= 5
+                                  ? "bg-gold/15 text-gold"
+                                  : "bg-success/10 text-success";
+                            return (
+                              <li
+                                key={product.id}
+                                className="flex min-w-0 flex-col gap-3 p-4 sm:flex-row sm:items-center sm:gap-4 sm:p-5"
+                              >
+                                <div className="flex min-w-0 flex-1 items-center gap-3">
+                                  {signedImages[product.slug]?.[0] ? (
+                                    <img
+                                      src={signedImages[product.slug][0]}
+                                      alt=""
+                                      className="h-12 w-12 shrink-0 rounded-xl object-cover"
+                                    />
+                                  ) : (
+                                    <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-secondary">
+                                      <Package className="h-5 w-5 text-muted-foreground" />
+                                    </span>
+                                  )}
+                                  <div className="min-w-0">
+                                    <p className="truncate font-semibold">{product.name}</p>
+                                    <p className="truncate text-xs text-muted-foreground">
+                                      {product.category_slug} ·{" "}
+                                      {formatPrice(product.price_cents / 100)}
+                                    </p>
+                                  </div>
+                                </div>
+                                <span
+                                  className={`w-fit rounded-full px-2.5 py-1 text-xs font-semibold ${statusTone}`}
+                                >
+                                  {status}
+                                </span>
+                                <label className="flex items-center gap-2 text-xs text-muted-foreground">
+                                  Available
+                                  <Input
+                                    aria-label={`Available quantity for ${product.name}`}
+                                    type="number"
+                                    min="0"
+                                    step="1"
+                                    value={quantity}
+                                    onChange={(event) =>
+                                      setStockDrafts((current) => ({
+                                        ...current,
+                                        [product.slug]: event.target.value,
+                                      }))
+                                    }
+                                    className="h-10 w-24 bg-background text-foreground"
+                                  />
+                                </label>
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  className="gap-2 sm:min-w-24"
+                                  onClick={() => void saveStock(product)}
+                                >
+                                  <Save className="h-4 w-4" />
+                                  <span>Save stock</span>
+                                </Button>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      ) : (
+                        <div className="px-5 py-12 text-center">
+                          <Boxes className="mx-auto h-8 w-8 text-muted-foreground" />
+                          <p className="mt-3 font-medium">No products match this view</p>
+                          <p className="mt-1 text-sm text-muted-foreground">
+                            Try another search or stock filter.
+                          </p>
+                        </div>
+                      )}
+                    </section>
+                  </section>
+                );
+              })()}
+
+            {tab === "inbox" && (
+              <section className="mt-6 space-y-4">
+                <h2 className="font-display text-2xl font-semibold">
+                  Customer messages ({messages.length})
+                </h2>
+                {messages.length ? (
+                  messages.map((message) => (
+                    <article
+                      key={message.id}
+                      className="rounded-2xl border border-border/70 bg-card p-5 shadow-soft"
+                    >
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="font-semibold">{message.subject}</p>
+                          <p className="mt-1 break-all text-sm">
+                            {message.sender_name} ·{" "}
+                            <a
+                              className="underline underline-offset-2"
+                              href={`mailto:${message.sender_email}`}
+                            >
+                              {message.sender_email}
+                            </a>
+                          </p>
+                          <p className="mt-1 text-xs text-muted-foreground">
+                            {formatDate(message.created_at)}
+                          </p>
+                        </div>
+                        <select
+                          aria-label={`Status for ${message.subject}`}
+                          value={message.status}
+                          onChange={(event) =>
+                            void updateMessageStatus(
+                              message,
+                              event.target.value as MessageRow["status"],
+                            )
+                          }
+                          className="h-9 rounded-md border border-input bg-background px-2 text-sm"
+                        >
+                          <option value="new">New</option>
+                          <option value="in_progress">In progress</option>
+                          <option value="resolved">Resolved</option>
+                        </select>
+                      </div>
+                      <p className="mt-4 whitespace-pre-wrap break-words text-sm leading-relaxed">
+                        {message.message}
+                      </p>
+                    </article>
+                  ))
+                ) : (
+                  <p className="rounded-2xl bg-card p-6 text-sm text-muted-foreground">
+                    No customer messages yet.
+                  </p>
+                )}
+              </section>
+            )}
+
+            {tab === "users" && (
+              <section className="mt-6 space-y-5">
+                <div className="flex flex-wrap items-end justify-between gap-3">
+                  <div>
+                    <h2 className="font-display text-2xl font-semibold">Users</h2>
+                    <p className="mt-1 text-sm text-muted-foreground">
+                      Review customer accounts and assign the built-in user or admin role.
+                    </p>
+                  </div>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="gap-2"
+                    onClick={() => void refreshUsers()}
+                    disabled={usersLoading}
+                  >
+                    <RefreshCw className="h-4 w-4" />
+                    Refresh
+                  </Button>
+                </div>
+                <div className="grid gap-3 sm:grid-cols-3">
+                  {[
+                    ["Accounts", users.length],
+                    ["Admins", users.filter((user) => user.role === "admin").length],
+                    ["Customers", users.filter((user) => user.role === "user").length],
+                  ].map(([label, count]) => (
+                    <article
+                      key={String(label)}
+                      className="rounded-2xl border border-border/70 bg-card p-4 shadow-soft"
+                    >
+                      <p className="text-sm text-muted-foreground">{label}</p>
+                      <p className="mt-1 font-display text-2xl font-semibold">{count}</p>
+                    </article>
+                  ))}
+                </div>
+                <label className="relative block">
+                  <Search
+                    aria-hidden="true"
+                    className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+                  />
+                  <Input
+                    value={userSearch}
+                    onChange={(event) => setUserSearch(event.target.value)}
+                    placeholder="Search name or email"
+                    aria-label="Search users"
+                    className="bg-card pl-9"
+                  />
+                </label>
+                <div className="overflow-hidden rounded-2xl border border-border/70 bg-card shadow-soft">
+                  {usersLoading ? (
+                    <p className="p-8 text-center text-sm text-muted-foreground">Loading users…</p>
+                  ) : users.filter((user) =>
+                      `${user.full_name ?? ""} ${user.email ?? ""}`
+                        .toLowerCase()
+                        .includes(userSearch.toLowerCase()),
+                    ).length ? (
+                    <ul className="divide-y">
+                      {users
+                        .filter((user) =>
+                          `${user.full_name ?? ""} ${user.email ?? ""}`
+                            .toLowerCase()
+                            .includes(userSearch.toLowerCase()),
+                        )
+                        .map((user) => {
+                          const isSaving = savingRoleFor === user.id;
+                          const label = user.full_name?.trim() || user.email || "Customer account";
+                          return (
+                            <li
+                              key={user.id}
+                              className="flex min-w-0 flex-col gap-3 p-4 sm:flex-row sm:items-center sm:gap-4 sm:p-5"
+                            >
+                              <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-accent text-sm font-semibold text-gold">
+                                {label.slice(0, 1).toUpperCase()}
+                              </span>
+                              <div className="min-w-0 flex-1">
+                                <p className="truncate font-semibold">
+                                  {user.full_name || "Customer"}
+                                </p>
+                                <p className="truncate text-sm text-muted-foreground">
+                                  {user.email || "Email unavailable"}
+                                </p>
+                                <p className="mt-1 text-xs text-muted-foreground">
+                                  Joined{" "}
+                                  {new Intl.DateTimeFormat("en", { dateStyle: "medium" }).format(
+                                    new Date(user.created_at),
+                                  )}
+                                </p>
+                              </div>
+                              <label className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
+                                Role
+                                <select
+                                  aria-label={`Role for ${user.email ?? label}`}
+                                  value={user.role}
+                                  disabled={isSaving || user.id === session.user.id}
+                                  onChange={(event) =>
+                                    void updateUserRole(
+                                      user,
+                                      event.target.value as PublicUserRow["role"],
+                                    )
+                                  }
+                                  className="h-10 min-w-28 rounded-lg border border-input bg-background px-3 text-sm font-semibold text-foreground"
+                                >
+                                  <option value="user">Customer</option>
+                                  <option value="admin">Admin</option>
+                                </select>
+                              </label>
+                              {isSaving && (
+                                <span role="status" className="text-xs text-muted-foreground">
+                                  Saving…
+                                </span>
+                              )}
+                            </li>
+                          );
+                        })}
+                    </ul>
+                  ) : (
+                    <div className="px-5 py-12 text-center">
+                      <Users className="mx-auto h-8 w-8 text-muted-foreground" />
+                      <p className="mt-3 font-medium">No users found</p>
+                      <p className="mt-1 text-sm text-muted-foreground">
+                        New customer accounts appear here after sign-up.
+                      </p>
+                    </div>
+                  )}
+                </div>
+                <p className="text-xs leading-relaxed text-muted-foreground">
+                  Role changes require an admin confirmation and are enforced on the server. You
+                  cannot remove your own admin access here.
+                </p>
+              </section>
+            )}
+
+            {tab === "roles" && (
+              <section className="mt-6 space-y-5">
+                <div>
+                  <h2 className="font-display text-2xl font-semibold">Roles & permissions</h2>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    The shop currently uses two explicit account roles. New sign-ups always start as
+                    customers.
+                  </p>
+                </div>
+                <div className="grid gap-4 xl:grid-cols-2">
+                  <article className="rounded-2xl border border-border/70 bg-card p-5 shadow-soft sm:p-6">
+                    <div className="flex items-start gap-3">
+                      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-secondary">
+                        <Users className="h-5 w-5 text-muted-foreground" />
+                      </span>
+                      <div>
+                        <h3 className="font-display text-xl font-semibold">Customer</h3>
+                        <p className="mt-1 text-sm text-muted-foreground">
+                          Default role for every new account
+                        </p>
+                      </div>
+                    </div>
+                    <ul className="mt-5 space-y-3 text-sm">
+                      {[
+                        "Browse products and use the storefront",
+                        "Manage their own sign-in and profile",
+                        "Send a support request and prepare a delivery request",
+                        "Cannot access admin tools or change roles",
+                      ].map((right) => (
+                        <li key={right} className="flex gap-2.5">
+                          <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-muted-foreground" />
+                          <span>{right}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </article>
+                  <article className="rounded-2xl border border-gold/30 bg-card p-5 shadow-soft sm:p-6">
+                    <div className="flex items-start gap-3">
+                      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-gold/10">
+                        <ShieldCheck className="h-5 w-5 text-gold" />
+                      </span>
+                      <div>
+                        <h3 className="font-display text-xl font-semibold">Admin</h3>
+                        <p className="mt-1 text-sm text-muted-foreground">
+                          Explicitly assigned by an existing admin
+                        </p>
+                      </div>
+                    </div>
+                    <ul className="mt-5 space-y-3 text-sm">
+                      {[
+                        "Use dashboard sales and payment reports",
+                        "Create, update and delete products; change inventory",
+                        "Review and update support message status",
+                        "Manage user roles and invite another admin",
+                      ].map((right) => (
+                        <li key={right} className="flex gap-2.5">
+                          <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-gold" />
+                          <span>{right}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </article>
+                </div>
+                <aside className="rounded-2xl border border-border/70 bg-accent/40 p-4 sm:p-5">
+                  <h3 className="font-semibold">Role assignment safeguards</h3>
+                  <ul className="mt-2 space-y-1.5 text-sm leading-relaxed text-muted-foreground">
+                    <li>Customer sign-up never grants admin rights.</li>
+                    <li>Role updates are performed by an admin-only server function.</li>
+                    <li>Admins cannot demote themselves, and the last admin cannot be removed.</li>
+                  </ul>
+                  <Button variant="outline" className="mt-4 gap-2" onClick={() => setTab("users")}>
+                    <UserCog className="h-4 w-4" />
+                    Manage users
+                  </Button>
+                </aside>
+              </section>
+            )}
+
+            {tab === "team" && (
+              <section className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,0.8fr)]">
+                <form
+                  onSubmit={inviteAdmin}
+                  className="space-y-4 rounded-2xl border border-border/70 bg-card p-5 shadow-soft sm:p-6"
+                >
+                  <div>
+                    <p className="text-xs font-semibold uppercase tracking-[0.14em] text-gold">
+                      Team access
+                    </p>
+                    <h2 className="mt-2 font-display text-2xl font-semibold">Invite an admin</h2>
+                    <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                      Send a private setup link to a new admin. They’ll confirm their name, phone
+                      and password through the invitation.
+                    </p>
+                  </div>
+                  <label className="block space-y-1.5 text-sm font-medium">
+                    Admin email
+                    <Input
+                      type="email"
+                      autoComplete="email"
+                      maxLength={254}
+                      required
+                      value={adminEmail}
+                      onChange={(event) => setAdminEmail(event.target.value)}
+                      className="h-11 bg-background"
+                    />
+                  </label>
+                  <Button type="submit" disabled={invitingAdmin} className="rounded-full">
+                    {invitingAdmin ? "Sending invitation…" : "Send admin invitation"}
+                  </Button>
+                </form>
+                <aside className="rounded-2xl bg-accent/60 p-5 sm:p-6">
+                  <h3 className="font-display text-xl font-semibold">Private by design</h3>
+                  <ul className="mt-3 list-inside list-disc space-y-2 text-sm leading-relaxed text-muted-foreground">
+                    <li>Customer sign-up never grants admin access.</li>
+                    <li>Only a signed-in admin can send invitations.</li>
+                    <li>New admins must use their emailed, one-time setup link.</li>
+                  </ul>
+                </aside>
+              </section>
+            )}
+          </main>
+        </div>
+      </div>
     </div>
   );
 }

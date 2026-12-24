@@ -56,14 +56,14 @@ function CartPage() {
               return (
                 <li
                   key={l.key}
-                  className="flex gap-4 rounded-2xl bg-card p-4 shadow-soft border transition-shadow hover:shadow-md"
+                  className="flex min-w-0 gap-3 rounded-2xl border bg-card p-3 shadow-soft transition-shadow hover:shadow-md sm:gap-4 sm:p-4"
                 >
                   <img
                     src={p.image}
                     alt={p.name}
                     width={816}
                     height={816}
-                    className="h-20 w-20 sm:h-24 sm:w-24 rounded-xl object-cover ring-1 ring-border shrink-0"
+                    className="h-16 w-16 shrink-0 rounded-xl object-cover ring-1 ring-border sm:h-20 sm:w-20 lg:h-24 lg:w-24"
                   />
                   <div className="flex flex-1 flex-col justify-between min-w-0">
                     <div className="flex items-start justify-between gap-3">
@@ -88,8 +88,8 @@ function CartPage() {
                       </button>
                     </div>
 
-                    <div className="mt-3 flex items-center justify-between gap-2">
-                      <span className="font-semibold text-gold text-base sm:text-lg">{formatPrice(p.price * l.qty)}</span>
+                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                      <span className="min-w-0 break-words font-semibold text-base text-gold sm:text-lg">{formatPrice(p.price * l.qty)}</span>
                       <div className="flex items-center rounded-full bg-secondary">
                         <button
                           aria-label="Decrease quantity"

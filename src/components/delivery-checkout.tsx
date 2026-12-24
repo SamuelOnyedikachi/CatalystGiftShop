@@ -38,7 +38,7 @@ export function DeliveryCheckout({ items }: { items: CheckoutItem[] }) {
   return (
     <div className="space-y-6">
       <section className="space-y-3">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-display text-2xl font-semibold">Delivery details</h2>
           <Button variant="ghost" onClick={edit}><Pencil /> Edit</Button>
         </div>
@@ -53,7 +53,7 @@ export function DeliveryCheckout({ items }: { items: CheckoutItem[] }) {
       <section className="space-y-3 border-t pt-5">
         <h2 className="font-display text-2xl font-semibold">Your gifts</h2>
         <ul className="space-y-3 text-sm">{items.map((item) => <li key={item.id} className="flex justify-between gap-4"><span className="min-w-0 break-words">{item.qty} × {itemName(item)}{item.photos?.length ? ` · ${item.photos.length} photo(s)` : ""}</span><span className="shrink-0">{formatMarketPrice(item.price * item.qty)}</span></li>)}</ul>
-        <div className="flex justify-between border-t pt-3 font-semibold"><span>Estimated gift subtotal</span><span>{formatMarketPrice(subtotal)}</span></div>
+        <div className="flex flex-wrap justify-between gap-2 border-t pt-3 font-semibold"><span>Estimated gift subtotal</span><span className="shrink-0">{formatMarketPrice(subtotal)}</span></div>
         <p className="text-sm text-muted-foreground">Approximate display conversion from NGN to {currency}. The shop will confirm the final NGN amount, delivery cost and payment total.</p>
       </section>
       <section className="space-y-3 border-t pt-5">
