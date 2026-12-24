@@ -50,9 +50,9 @@ export function Index() {
       </section>
 
       {/* 2. Swipeable category carousel */}
-      <section className="px-4 sm:px-6 lg:px-8 space-y-5">
+      <section className="space-y-3 px-4 sm:px-6 lg:px-8 sm:space-y-4">
         <div className="flex items-end justify-between gap-3 border-b border-slate-100 pb-3">
-          <h2 className="font-display text-2xl font-semibold text-foreground sm:text-3xl">Shop by category</h2>
+          <h2 className="font-display text-xl font-semibold text-foreground sm:text-2xl">Shop by category</h2>
           <span className="pb-1 text-xs text-muted-foreground">Swipe to explore</span>
         </div>
 
@@ -82,16 +82,16 @@ export function Index() {
             const maxScroll = rail.scrollWidth - rail.clientWidth;
             if (maxScroll > 0) setCategoryPage(Math.round((rail.scrollLeft / maxScroll) * 4));
           }}
-          className="flex snap-x snap-mandatory items-start gap-4 overflow-x-auto px-1 pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:gap-5"
+          className="flex snap-x snap-mandatory items-start gap-3 overflow-x-auto px-1 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:gap-4"
         >
           {data.categories.map((c) => (
             <Link
               key={c.slug}
               to="/category/$slug"
               params={{ slug: c.slug }}
-              className="group flex w-32 shrink-0 snap-start flex-col items-center gap-2.5 text-center"
+              className="group flex w-24 shrink-0 snap-start flex-col items-center gap-2 text-center"
             >
-              <div className="relative grid aspect-square w-24 place-items-center overflow-hidden rounded-full bg-amber-100 ring-1 ring-amber-200 transition-all group-hover:scale-[1.04] group-hover:ring-gold sm:w-28">
+              <div className="relative grid aspect-square w-20 place-items-center overflow-hidden rounded-full bg-amber-100 ring-1 ring-amber-200 transition-all group-hover:scale-[1.04] group-hover:ring-gold sm:w-24">
                 <img
                   src={c.image}
                   alt={c.name}
@@ -99,19 +99,19 @@ export function Index() {
                   className="h-full w-full rounded-full object-cover"
                 />
               </div>
-              <span className="text-sm font-medium leading-tight text-foreground transition-colors group-hover:text-gold sm:text-base">
+              <span className="text-xs font-medium leading-tight text-foreground transition-colors group-hover:text-gold sm:text-sm">
                 {c.name}
               </span>
             </Link>
           ))}
           <Link
             to="/search"
-            className="group flex w-32 shrink-0 snap-start flex-col items-center gap-2.5 text-center"
+            className="group flex w-24 shrink-0 snap-start flex-col items-center gap-2 text-center"
           >
-            <span className="grid aspect-square w-24 place-items-center rounded-full bg-[#fff7e9] text-slate-950 transition-colors group-hover:bg-amber-100 sm:w-28">
-              <Grid2X2 className="h-9 w-9 stroke-[2.5]" />
+            <span className="grid aspect-square w-20 place-items-center rounded-full bg-[#fff7e9] text-slate-950 transition-colors group-hover:bg-amber-100 sm:w-24">
+              <Grid2X2 className="h-7 w-7 stroke-[2.5]" />
             </span>
-            <span className="text-sm font-medium leading-tight text-foreground sm:text-base">See all</span>
+            <span className="text-xs font-medium leading-tight text-foreground sm:text-sm">See all</span>
           </Link>
         </div>
       </section>
