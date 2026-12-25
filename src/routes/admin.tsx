@@ -9,6 +9,16 @@ import { PageHeader } from "@/components/shop";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Link } from "@tanstack/react-router";
 import {
   Boxes,
@@ -102,7 +112,7 @@ function AdminPage() {
   const [savingRoleFor, setSavingRoleFor] = useState<string>();
   const [signedImages, setSignedImages] = useState<Record<string, string[]>>({});
   const [draft, setDraft] = useState<ProductDraft>(emptyDraft);
-  const [editingSlug, setEditingSlug] = useState<string>();
+  const [productToDelete, setProductToDelete] = useState<ProductRow | null>(null);
   const [manualReference, setManualReference] = useState("");
   const [manualAmount, setManualAmount] = useState("");
   const [manualEmail, setManualEmail] = useState("");
@@ -241,16 +251,24 @@ function AdminPage() {
   };
 
   const deleteProduct = async (product: ProductRow) => {
-    if (!window.confirm(`Delete “${product.name}”? This cannot be undone.`)) return;
     setDeletingSlug(product.slug);
     setError("");
-    const { error: deleteError } = await supabase
+    const { data: deleted, error: deleteError } = await supabase
       .from("products")
       .delete()
-      .eq("slug", product.slug);
+      .eq("slug", product.slug)
+      .select("id")
+      .maybeSingle();
     if (deleteError) {
       setError(`Could not delete product: ${deleteError.message}`);
       setDeletingSlug(undefined);
+      setProductToDelete(null);
+      return;
+    }
+    if (!deleted) {
+      setError("No product was deleted. Confirm your admin access and apply the latest Supabase product permissions migration.");
+      setDeletingSlug(undefined);
+      setProductToDelete(null);
       return;
     }
     const imagePaths = product.image_urls.length
@@ -272,10 +290,7 @@ function AdminPage() {
       setNotice("Product deleted.");
     }
     setDeletingSlug(undefined);
-    if (editingSlug === product.slug) {
-      setEditingSlug(undefined);
-      setDraft(emptyDraft);
-    }
+    setProductToDelete(null);
     await refreshData();
     await queryClient.invalidateQueries({ queryKey: ["catalog"] });
   };
@@ -305,28 +320,6 @@ function AdminPage() {
     await queryClient.invalidateQueries({ queryKey: ["catalog"] });
   };
 
-  const editProduct = (product: ProductRow) => {
-    setEditingSlug(product.slug);
-    setDraft({
-      slug: product.slug,
-      name: product.name,
-      category: product.category_slug,
-      price: String(product.price_cents / 100),
-      quantity: String(product.quantity),
-      description: product.description,
-      images: product.image_urls.length
-        ? product.image_urls
-        : product.image_url
-          ? [product.image_url]
-          : [],
-      files: [],
-      featured: product.featured,
-      promotionEnabled: product.promotion_enabled,
-    });
-    setNotice("");
-    setError("");
-  };
-
   const saveProduct = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setSaving(true);
@@ -334,7 +327,7 @@ function AdminPage() {
     setNotice("");
     const price = Number(draft.price);
     const quantity = Number(draft.quantity);
-    const slug = editingSlug ? draft.slug : slugify(draft.name);
+    const slug = slugify(draft.name);
     if (
       !slug ||
       !draft.name.trim() ||
@@ -354,6 +347,7 @@ function AdminPage() {
       return;
     }
     const imagePaths = [...draft.images];
+    const newlyUploadedPaths: string[] = [];
     const extensionByType: Record<string, string> = {
       "image/jpeg": "jpg",
       "image/png": "png",
@@ -377,6 +371,7 @@ function AdminPage() {
         return;
       }
       imagePaths.push(path);
+      newlyUploadedPaths.push(path);
     }
     if (!imagePaths.length) {
       setError("Add at least one product photo.");
@@ -403,23 +398,28 @@ function AdminPage() {
       image_urls: imagePaths,
       featured: draft.featured,
       promotion_enabled: draft.promotionEnabled,
-      promotion_published_at: draft.promotionEnabled
-        ? (products.find((product) => product.slug === editingSlug)?.promotion_published_at ??
-          new Date().toISOString())
-        : null,
+      promotion_published_at: draft.promotionEnabled ? new Date().toISOString() : null,
       updated_at: new Date().toISOString(),
     };
-    const result = editingSlug
-      ? await supabase.from("products").update(payload).eq("slug", editingSlug)
-      : await supabase.from("products").insert(payload);
+    const result = await supabase.from("products").insert(payload).select("id").maybeSingle();
     if (result.error) {
+      if (newlyUploadedPaths.length) {
+        await supabase.storage.from("product-images").remove(newlyUploadedPaths);
+      }
       setError(`Could not save product: ${result.error.message}`);
       setSaving(false);
       return;
     }
-    setNotice(editingSlug ? "Product updated." : "Product added.");
+    if (!result.data) {
+      if (newlyUploadedPaths.length) {
+        await supabase.storage.from("product-images").remove(newlyUploadedPaths);
+      }
+      setError("No product changes were saved. Confirm your admin access and apply the latest Supabase product permissions migration.");
+      setSaving(false);
+      return;
+    }
+    setNotice("Product added.");
     setDraft(emptyDraft);
-    setEditingSlug(undefined);
     await refreshData();
     await queryClient.invalidateQueries({ queryKey: ["catalog"] });
     setSaving(false);
@@ -902,25 +902,11 @@ function AdminPage() {
                 >
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
-                      <h2 className="font-display text-2xl font-semibold">
-                        {editingSlug ? "Edit product" : "Add a product"}
-                      </h2>
+                    <h2 className="font-display text-2xl font-semibold">Add a product</h2>
                       <p className="mt-1 text-sm text-muted-foreground">
                         Manage price, stock, category and up to 10 product photos.
                       </p>
                     </div>
-                    {editingSlug && (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        onClick={() => {
-                          setEditingSlug(undefined);
-                          setDraft(emptyDraft);
-                        }}
-                      >
-                        Cancel edit
-                      </Button>
-                    )}
                   </div>
                   <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                     <label className="space-y-1.5 text-sm font-medium">
@@ -933,7 +919,7 @@ function AdminPage() {
                           setDraft((current) => ({
                             ...current,
                             name: event.target.value,
-                            slug: editingSlug ? current.slug : slugify(event.target.value),
+                            slug: slugify(event.target.value),
                           }))
                         }
                         className="bg-background"
@@ -1072,13 +1058,13 @@ function AdminPage() {
                       Publish a storefront promotion popup
                     </label>
                   </div>
-                  {!editingSlug && draft.name && (
+                  {draft.name && (
                     <p className="text-xs text-muted-foreground">
                       Product URL: /product/{slugify(draft.name)}
                     </p>
                   )}
                   <Button type="submit" disabled={saving} className="w-full rounded-full sm:w-auto">
-                    {saving ? "Saving product…" : editingSlug ? "Save changes" : "Add product"}
+                    {saving ? "Adding product…" : "Add product"}
                   </Button>
                 </form>
                 <div className="overflow-hidden rounded-2xl border border-border/70 bg-card shadow-soft">
@@ -1127,20 +1113,17 @@ function AdminPage() {
                             </p>
                           </div>
                           <div className="ml-auto flex w-full gap-2 sm:w-auto">
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              className="flex-1 sm:flex-none"
-                              onClick={() => editProduct(product)}
-                            >
-                              Edit
+                            <Button variant="outline" size="sm" className="flex-1 sm:flex-none" asChild>
+                              <Link to="/admin/product/$slug" params={{ slug: product.slug }}>
+                                Edit
+                              </Link>
                             </Button>
                             <Button
                               variant="outline"
                               size="sm"
                               className="gap-1.5 text-destructive hover:text-destructive"
                               disabled={deletingSlug === product.slug}
-                              onClick={() => void deleteProduct(product)}
+                              onClick={() => setProductToDelete(product)}
                             >
                               <Trash2 className="h-4 w-4" />
                               <span>{deletingSlug === product.slug ? "Deleting…" : "Delete"}</span>
@@ -1656,6 +1639,36 @@ function AdminPage() {
           </main>
         </div>
       </div>
+      <AlertDialog
+        open={Boolean(productToDelete)}
+        onOpenChange={(open) => {
+          if (!open && !deletingSlug) setProductToDelete(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete this product?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {productToDelete
+                ? `“${productToDelete.name}” will be removed from the store. This action cannot be undone.`
+                : "This action cannot be undone."}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={Boolean(deletingSlug)}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={!productToDelete || Boolean(deletingSlug)}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={(event) => {
+                event.preventDefault();
+                if (productToDelete) void deleteProduct(productToDelete);
+              }}
+            >
+              {deletingSlug ? "Deleting…" : "Confirm delete"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

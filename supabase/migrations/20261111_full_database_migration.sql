@@ -58,6 +58,8 @@ CREATE INDEX IF NOT EXISTS products_category_idx ON public.products(category_slu
 CREATE INDEX IF NOT EXISTS products_created_at_idx ON public.products(created_at DESC);
 
 GRANT SELECT ON public.products TO anon, authenticated;
+-- Table privileges are required in addition to the row-level admin policies below.
+GRANT INSERT, UPDATE, DELETE ON public.products TO authenticated;
 GRANT ALL ON public.products TO service_role;
 ALTER TABLE public.products ENABLE ROW LEVEL SECURITY;
 
