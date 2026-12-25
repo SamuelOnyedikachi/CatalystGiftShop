@@ -27,6 +27,21 @@ function escapeHtml(value: string) {
   });
 }
 
+function publicCampaignAssetUrl(value: string, supabaseUrl: string, appUrl: string) {
+  try {
+    const asset = new URL(value);
+    const backend = new URL(supabaseUrl);
+    const prefix = "/storage/v1/object/public/campaign-assets/";
+    if (!(asset.protocol === "https:"
+      && asset.origin === backend.origin
+      && asset.pathname.startsWith(prefix))) return null;
+    const relativePath = asset.pathname.slice(prefix.length).split("/").map((part) => encodeURIComponent(decodeURIComponent(part))).join("/");
+    return new URL(`/campaign-assets/${relativePath}`, appUrl).toString();
+  } catch {
+    return null;
+  }
+}
+
 type Recipient = {
   id: string;
   email: string;
@@ -107,6 +122,14 @@ Deno.serve(async (request) => {
   if (input.action !== "preview" && (subject.length < 3 || subject.length > 160 || body.length < 10 || body.length > 8000)) {
     return json({ error: "Use a subject of 3–160 characters and a message of 10–8,000 characters." }, 400);
   }
+  const requestedImageUrl = "imageUrl" in input && typeof input.imageUrl === "string" ? input.imageUrl.trim() : "";
+  const requestedVideoUrl = "videoUrl" in input && typeof input.videoUrl === "string" ? input.videoUrl.trim() : "";
+  const configuredAppUrl = Deno.env.get("APP_URL") ?? "https://www.catalystgiftshop.online";
+  const imageUrl = requestedImageUrl ? publicCampaignAssetUrl(requestedImageUrl, supabaseUrl, configuredAppUrl) : "";
+  const videoUrl = requestedVideoUrl ? publicCampaignAssetUrl(requestedVideoUrl, supabaseUrl, configuredAppUrl) : "";
+  if ((requestedImageUrl && !imageUrl) || (requestedVideoUrl && !videoUrl)) {
+    return json({ error: "Campaign media must be uploaded to the Catalyst campaign media library." }, 400);
+  }
 
   if (input.action === "test") {
     const recipient = authData.user.email?.trim().toLowerCase();
@@ -114,12 +137,14 @@ Deno.serve(async (request) => {
     const from = Deno.env.get("RESEND_FROM_EMAIL");
     if (!recipient || !resendKey || !from) return json({ error: "A signed-in admin email and Resend configuration are required for a test." }, 503);
     const safeBody = escapeHtml(body).replace(/\r?\n/g, "<br>");
+    const mediaText = [imageUrl && `Campaign image: ${imageUrl}`, videoUrl && `Watch campaign video: ${videoUrl}`].filter(Boolean).join("\n");
+    const mediaHtml = `${imageUrl ? `<p><img src="${escapeHtml(imageUrl)}" alt="${escapeHtml(subject)}" style="display:block;width:100%;max-width:560px;height:auto;border:0;border-radius:12px" /></p>` : ""}${videoUrl ? `<p><a href="${escapeHtml(videoUrl)}" style="display:inline-block;padding:12px 18px;border-radius:999px;background:#101828;color:#fff;text-decoration:none;font-weight:600">Watch the video</a></p>` : ""}`;
     try {
       await sendResendMessage(resendKey, from, {
         to: recipient,
         subject: `[TEST] ${subject}`,
-        text: `This is a private test of your Catalyst Gift Shop campaign.\n\n${body}`,
-        html: `<div style="margin:0 auto;max-width:600px;font-family:Arial,sans-serif;color:#171923;line-height:1.65"><p style="padding:10px 14px;background:#fff5d8;border-radius:8px"><strong>Private campaign test</strong> · sent only to the signed-in admin.</p><div>${safeBody}</div></div>`,
+        text: `This is a private test of your Catalyst Gift Shop campaign.\n\n${body}${mediaText ? `\n\n${mediaText}` : ""}`,
+        html: `<div style="margin:0 auto;max-width:600px;font-family:Arial,sans-serif;color:#171923;line-height:1.65"><p style="padding:10px 14px;background:#fff5d8;border-radius:8px"><strong>Private campaign test</strong> · sent only to the signed-in admin.</p><div>${safeBody}</div>${mediaHtml}</div>`,
         idempotencyKey: `catalyst-campaign-test-${crypto.randomUUID()}`,
       });
       return json({ sent: true, testEmail: recipient });
@@ -189,7 +214,7 @@ Deno.serve(async (request) => {
 
   const { data: campaign, error: campaignError } = await supabase
     .from("email_campaigns")
-    .insert({ subject, body, recipient_count: recipients.length, created_by: userId, status: "sending", campaign_key: campaignKey })
+    .insert({ subject, body, image_url: imageUrl || null, video_url: videoUrl || null, recipient_count: recipients.length, created_by: userId, status: "sending", campaign_key: campaignKey })
     .select("id")
     .single();
   if (campaignError || !campaign) {
@@ -207,11 +232,14 @@ Deno.serve(async (request) => {
       oneClickUrl.searchParams.set("token", recipient.email_unsubscribe_token);
       const safeName = escapeHtml(recipient.full_name?.trim() || "there");
       const safeBody = escapeHtml(body).replace(/\r?\n/g, "<br>");
+      const mediaText = [imageUrl && `Campaign image: ${imageUrl}`, videoUrl && `Watch campaign video: ${videoUrl}`].filter(Boolean).join("\n");
+      const mediaHtml = `${imageUrl ? `<p><img src="${escapeHtml(imageUrl)}" alt="${escapeHtml(subject)}" style="display:block;width:100%;max-width:560px;height:auto;border:0;border-radius:12px" /></p>` : ""}${videoUrl ? `<p><a href="${escapeHtml(videoUrl)}" style="display:inline-block;padding:12px 18px;border-radius:999px;background:#101828;color:#fff;text-decoration:none;font-weight:600">Watch the video</a></p>` : ""}`;
       return {
         from,
         to: [recipient.email],
         subject,
-        html: `<div style="margin:0 auto;max-width:600px;font-family:Arial,sans-serif;color:#171923;line-height:1.65"><p>Hello ${safeName},</p><div>${safeBody}</div><p style="margin-top:32px;color:#667085;font-size:12px">You received this because you opted in to Catalyst Gift Shop emails. <a href="${escapeHtml(unsubscribeUrl.toString())}">Unsubscribe</a></p></div>`,
+        text: `Hello ${recipient.full_name?.trim() || "there"},\n\n${body}${mediaText ? `\n\n${mediaText}` : ""}\n\nYou received this because you opted in to Catalyst Gift Shop emails. Unsubscribe: ${unsubscribeUrl.toString()}`,
+        html: `<div style="margin:0 auto;max-width:600px;font-family:Arial,sans-serif;color:#171923;line-height:1.65"><p>Hello ${safeName},</p><div>${safeBody}</div>${mediaHtml}<p style="margin-top:32px;color:#667085;font-size:12px">You received this because you opted in to Catalyst Gift Shop emails. <a href="${escapeHtml(unsubscribeUrl.toString())}">Unsubscribe</a></p></div>`,
         headers: {
           "List-Unsubscribe": `<${oneClickUrl.toString()}>`,
           "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",

@@ -23,6 +23,8 @@ import { Link } from "@tanstack/react-router";
 import {
   Boxes,
   CreditCard,
+  Film,
+  ImagePlus,
   KeyRound,
   LayoutDashboard,
   LineChart,
@@ -34,6 +36,7 @@ import {
   Send,
   ShieldCheck,
   Trash2,
+  X,
   UserCog,
   Users,
   type LucideIcon,
@@ -113,6 +116,9 @@ function AdminPage() {
   const [campaigns, setCampaigns] = useState<EmailCampaignRow[]>([]);
   const [campaignSubject, setCampaignSubject] = useState("");
   const [campaignBody, setCampaignBody] = useState("");
+  const [campaignImageUrl, setCampaignImageUrl] = useState("");
+  const [campaignVideoUrl, setCampaignVideoUrl] = useState("");
+  const [campaignUploading, setCampaignUploading] = useState(false);
   const [campaignsLoading, setCampaignsLoading] = useState(false);
   const [campaignSending, setCampaignSending] = useState(false);
   const [campaignConfirmOpen, setCampaignConfirmOpen] = useState(false);
@@ -460,6 +466,37 @@ function AdminPage() {
     setSaving(false);
   };
 
+  const uploadCampaignAsset = async (file: File | undefined, kind: "image" | "video") => {
+    if (!file) return;
+    const acceptedTypes = kind === "image"
+      ? ["image/jpeg", "image/png", "image/webp", "image/gif"]
+      : ["video/mp4", "video/webm"];
+    const sizeLimit = kind === "image" ? 5 * 1024 * 1024 : 25 * 1024 * 1024;
+    if (!acceptedTypes.includes(file.type) || file.size > sizeLimit) {
+      setError(kind === "image"
+        ? "Choose a JPG, PNG, WEBP or GIF image under 5 MB."
+        : "Choose an MP4 or WEBM video under 25 MB.");
+      return;
+    }
+    setCampaignUploading(true);
+    setError("");
+    setNotice("");
+    const extension = file.name.split(".").pop()?.toLowerCase().replace(/[^a-z0-9]/g, "") || (kind === "image" ? "jpg" : "mp4");
+    const path = `campaigns/${new Date().toISOString().slice(0, 10)}/${crypto.randomUUID()}.${extension}`;
+    const { error: uploadError } = await supabase.storage
+      .from("campaign-assets")
+      .upload(path, file, { contentType: file.type, upsert: false });
+    if (uploadError) {
+      setError(`Could not upload campaign ${kind}: ${uploadError.message}`);
+    } else {
+      const { data } = supabase.storage.from("campaign-assets").getPublicUrl(path);
+      if (kind === "image") setCampaignImageUrl(data.publicUrl);
+      else setCampaignVideoUrl(data.publicUrl);
+      setNotice(`${kind === "image" ? "Image" : "Video"} ad uploaded.`);
+    }
+    setCampaignUploading(false);
+  };
+
   const updateMessageStatus = async (message: MessageRow, status: MessageRow["status"]) => {
     const { error: updateError } = await supabase
       .from("support_messages")
@@ -527,7 +564,13 @@ function AdminPage() {
     setError("");
     setNotice("");
     const { data, error: functionError } = await supabase.functions.invoke("admin-mailing", {
-      body: { action: "send", subject: campaignSubject.trim(), body: campaignBody.trim() },
+      body: {
+        action: "send",
+        subject: campaignSubject.trim(),
+        body: campaignBody.trim(),
+        imageUrl: campaignImageUrl,
+        videoUrl: campaignVideoUrl,
+      },
     });
     if (functionError || data?.error) {
       const message = data?.error ?? functionError?.message ?? "The campaign could not be sent.";
@@ -540,6 +583,8 @@ function AdminPage() {
       setNotice(`Campaign sent to ${data?.sentCount ?? 0} opted-in customers.`);
       setCampaignSubject("");
       setCampaignBody("");
+      setCampaignImageUrl("");
+      setCampaignVideoUrl("");
     }
     setCampaignConfirmOpen(false);
     setCampaignSending(false);
@@ -551,7 +596,13 @@ function AdminPage() {
     setError("");
     setNotice("");
     const { data, error: functionError } = await supabase.functions.invoke("admin-mailing", {
-      body: { action: "test", subject: campaignSubject.trim(), body: campaignBody.trim() },
+      body: {
+        action: "test",
+        subject: campaignSubject.trim(),
+        body: campaignBody.trim(),
+        imageUrl: campaignImageUrl,
+        videoUrl: campaignVideoUrl,
+      },
     });
     if (functionError || data?.error) {
       setError(data?.error ?? functionError?.message ?? "The campaign test could not be sent.");
@@ -1513,14 +1564,34 @@ function AdminPage() {
                       <Textarea required minLength={10} maxLength={8000} rows={11} value={campaignBody} onChange={(event) => setCampaignBody(event.target.value)} placeholder="Write your store update or seasonal offer…" className="bg-background" />
                       <span className="block text-xs font-normal text-muted-foreground">Plain text; line breaks are kept in the email.</span>
                     </label>
+                    <div className="space-y-2">
+                      <p className="text-sm font-medium">Image and video ads <span className="font-normal text-muted-foreground">(optional)</span></p>
+                      <p className="text-xs leading-relaxed text-muted-foreground">Images appear in the email. Videos use a clear watch link because most email apps block embedded video playback.</p>
+                      <div className="flex flex-wrap gap-2">
+                        <label className={`inline-flex cursor-pointer items-center gap-2 rounded-full border px-3 py-2 text-sm font-medium transition-colors hover:bg-muted ${campaignUploading ? "pointer-events-none opacity-60" : ""}`}>
+                          <ImagePlus className="h-4 w-4" /> {campaignUploading ? "Uploading…" : campaignImageUrl ? "Replace image" : "Upload image"}
+                          <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" className="sr-only" disabled={campaignUploading} onChange={(event) => { void uploadCampaignAsset(event.target.files?.[0], "image"); event.currentTarget.value = ""; }} />
+                        </label>
+                        <label className={`inline-flex cursor-pointer items-center gap-2 rounded-full border px-3 py-2 text-sm font-medium transition-colors hover:bg-muted ${campaignUploading ? "pointer-events-none opacity-60" : ""}`}>
+                          <Film className="h-4 w-4" /> {campaignUploading ? "Uploading…" : campaignVideoUrl ? "Replace video" : "Upload video"}
+                          <input type="file" accept="video/mp4,video/webm" className="sr-only" disabled={campaignUploading} onChange={(event) => { void uploadCampaignAsset(event.target.files?.[0], "video"); event.currentTarget.value = ""; }} />
+                        </label>
+                      </div>
+                      {(campaignImageUrl || campaignVideoUrl) && (
+                        <div className="grid gap-3 sm:grid-cols-2">
+                          {campaignImageUrl && <div className="relative overflow-hidden rounded-xl border bg-background"><img src={campaignImageUrl} alt="Campaign image preview" className="max-h-56 w-full object-contain" /><Button type="button" size="icon" variant="destructive" aria-label="Remove campaign image" className="absolute right-2 top-2 h-8 w-8 rounded-full" onClick={() => setCampaignImageUrl("")}><X className="h-4 w-4" /></Button></div>}
+                          {campaignVideoUrl && <div className="relative overflow-hidden rounded-xl border bg-background"><video src={campaignVideoUrl} controls playsInline preload="metadata" className="max-h-56 w-full bg-black" /><Button type="button" size="icon" variant="destructive" aria-label="Remove campaign video" className="absolute right-2 top-2 h-8 w-8 rounded-full" onClick={() => setCampaignVideoUrl("")}><X className="h-4 w-4" /></Button></div>}
+                        </div>
+                      )}
+                    </div>
                     <div className="flex flex-wrap items-center gap-3">
-                      <Button type="submit" disabled={usersLoading || !campaignSubject.trim() || campaignBody.trim().length < 10 || subscribedCustomers === 0} className="gap-2 rounded-full">
+                      <Button type="submit" disabled={campaignUploading || usersLoading || !campaignSubject.trim() || campaignBody.trim().length < 10 || subscribedCustomers === 0} className="gap-2 rounded-full">
                         <Send className="h-4 w-4" /> Review campaign · {subscribedCustomers} recipients
                       </Button>
-                      <Button type="button" variant="outline" disabled={campaignSending || !campaignSubject.trim() || campaignBody.trim().length < 10} onClick={() => void sendTestCampaign()} className="gap-2 rounded-full">
+                      <Button type="button" variant="outline" disabled={campaignUploading || campaignSending || !campaignSubject.trim() || campaignBody.trim().length < 10} onClick={() => void sendTestCampaign()} className="gap-2 rounded-full">
                         <Send className="h-4 w-4" /> {campaignSending ? "Sending…" : "Send test to me"}
                       </Button>
-                      <Button type="button" variant="outline" size="sm" onClick={() => { setCampaignSubject(""); setCampaignBody(""); }} disabled={!campaignSubject && !campaignBody}>
+                      <Button type="button" variant="outline" size="sm" onClick={() => { setCampaignSubject(""); setCampaignBody(""); setCampaignImageUrl(""); setCampaignVideoUrl(""); }} disabled={!campaignSubject && !campaignBody && !campaignImageUrl && !campaignVideoUrl}>
                         Clear draft
                       </Button>
                     </div>
@@ -1533,6 +1604,8 @@ function AdminPage() {
                       <div className="mt-3 min-h-36 whitespace-pre-wrap break-words text-sm leading-relaxed text-muted-foreground">
                         {campaignBody || "Your campaign message preview will appear here."}
                       </div>
+                      {campaignImageUrl && <img src={campaignImageUrl} alt="Campaign image preview" className="mt-4 max-h-48 w-full rounded-lg object-cover" />}
+                      {campaignVideoUrl && <a href={campaignVideoUrl} target="_blank" rel="noreferrer" className="mt-3 inline-flex items-center gap-2 rounded-full bg-slate-950 px-4 py-2 text-xs font-semibold text-white"><Film className="h-3.5 w-3.5" /> Preview video link</a>}
                       <p className="mt-5 border-t pt-3 text-xs text-muted-foreground">You received this because you opted in. Unsubscribe link included.</p>
                     </article>
                     <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
@@ -1560,6 +1633,12 @@ function AdminPage() {
                           <div className="min-w-0">
                             <p className="break-words font-medium">{campaign.subject}</p>
                             <p className="mt-1 text-xs text-muted-foreground">{formatDate(campaign.created_at)}</p>
+                            {(campaign.image_url || campaign.video_url) && (
+                              <div className="mt-2 flex flex-wrap gap-2">
+                                {campaign.image_url && <a href={campaign.image_url} target="_blank" rel="noreferrer" className="text-xs font-medium text-gold underline underline-offset-2">View image ad</a>}
+                                {campaign.video_url && <a href={campaign.video_url} target="_blank" rel="noreferrer" className="text-xs font-medium text-gold underline underline-offset-2">View video ad</a>}
+                              </div>
+                            )}
                           </div>
                           <div className="flex items-center gap-3 text-sm">
                             <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${campaign.status === "sent" ? "bg-success/10 text-success" : campaign.status === "failed" ? "bg-destructive/10 text-destructive" : "bg-gold/10 text-gold"}`}>{campaign.status}</span>

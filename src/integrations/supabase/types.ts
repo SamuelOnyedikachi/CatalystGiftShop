@@ -11,8 +11,11 @@ export type Database = {
       email_campaigns: {
         Row: {
           id: string;
+          campaign_key: string | null;
           subject: string;
           body: string;
+          image_url: string | null;
+          video_url: string | null;
           status: "sending" | "sent" | "partial" | "failed";
           recipient_count: number;
           sent_count: number;
@@ -23,8 +26,11 @@ export type Database = {
         };
         Insert: {
           id?: string;
+          campaign_key?: string | null;
           subject: string;
           body: string;
+          image_url?: string | null;
+          video_url?: string | null;
           status?: "sending" | "sent" | "partial" | "failed";
           recipient_count?: number;
           sent_count?: number;
@@ -35,8 +41,11 @@ export type Database = {
         };
         Update: {
           id?: string;
+          campaign_key?: string | null;
           subject?: string;
           body?: string;
+          image_url?: string | null;
+          video_url?: string | null;
           status?: "sending" | "sent" | "partial" | "failed";
           recipient_count?: number;
           sent_count?: number;

@@ -1,0 +1,9 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "rewrites": [
+    {
+      "source": "/campaign-assets/:path*",
+      "destination": "https://naiohfliurzklgvcefms.supabase.co/storage/v1/object/public/campaign-assets/:path*"
+    }
+  ]
+}

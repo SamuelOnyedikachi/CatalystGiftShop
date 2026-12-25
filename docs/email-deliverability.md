@@ -29,7 +29,9 @@ Keep the API key in the SMTP password field and Supabase Edge Function secrets o
 
 - Keep the marketing audience opt-in only, deduplicate addresses, include unsubscribe headers and a visible unsubscribe link.
 - Keep transactional messages factual, expected, and separate from promotional content.
+- Keep copy readable as plain text. Uploaded art is supporting content, never the whole message; video is a link because inboxes commonly block embedded playback.
 - Don’t repeatedly retry a failed campaign without checking campaign history; a partial batch could otherwise send duplicates.
 - Start with the private admin test send, then use a small opted-in audience before a larger campaign. Avoid sudden bulk sends from a new sending domain.
 - Keep DMARC at monitoring (`p=none`) while checking reports; do not change it to quarantine/reject until all legitimate senders align.
+- When a message lands in spam, open that message in Resend → Emails and check Deliverability Insights and the delivery event details. Fix any authentication or content warnings before sending to a larger group; ask the recipient to mark a wanted message as Not spam.
 - Inbox placement cannot be guaranteed. Recipients’ providers, reputation, complaints, and address quality also affect spam filtering.
