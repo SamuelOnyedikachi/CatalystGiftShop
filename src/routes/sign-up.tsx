@@ -25,6 +25,7 @@ function SignUpPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [marketingEmailOptIn, setMarketingEmailOptIn] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -92,6 +93,7 @@ function SignUpPage() {
             last_name: lastName.trim(),
             full_name: `${firstName.trim()} ${lastName.trim()}`.trim(),
             phone_number: phone.trim(),
+            marketing_email_opt_in: marketingEmailOptIn,
           },
         },
       });
@@ -312,6 +314,21 @@ function SignUpPage() {
               className="h-11 bg-background"
             />
           </label>
+
+          {!adminInvite && (
+            <label className="flex items-start gap-3 rounded-xl border border-border/70 bg-muted/30 p-3 text-sm leading-relaxed">
+              <input
+                type="checkbox"
+                checked={marketingEmailOptIn}
+                onChange={(event) => setMarketingEmailOptIn(event.target.checked)}
+                className="mt-1 h-4 w-4 shrink-0 accent-primary"
+              />
+              <span>
+                Send me occasional gift ideas, new arrivals and seasonal offers by email. I can
+                unsubscribe at any time.
+              </span>
+            </label>
+          )}
 
           {error && (
             <p role="alert" className="text-sm text-destructive">

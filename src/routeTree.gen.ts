@@ -13,11 +13,14 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as CartRouteImport } from './routes/cart'
 import { Route as CheckoutRouteImport } from './routes/checkout'
+import { Route as EmailPreferencesRouteImport } from './routes/email-preferences'
 import { Route as ManageRouteImport } from './routes/manage'
 import { Route as SearchRouteImport } from './routes/search'
 import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as SignUpRouteImport } from './routes/sign-up'
 import { Route as SupportRouteImport } from './routes/support'
+import { Route as UnsubscribeRouteImport } from './routes/unsubscribe'
+import { Route as AuthConfirmRouteImport } from './routes/auth.confirm'
 import { Route as CategorySlugRouteImport } from './routes/category.$slug'
 import { Route as ProductIdRouteImport } from './routes/product.$id'
 import { Route as AdminProductSlugRouteImport } from './routes/admin_.product.$slug'
@@ -40,6 +43,11 @@ const CartRoute = CartRouteImport.update({
 const CheckoutRoute = CheckoutRouteImport.update({
   id: '/checkout',
   path: '/checkout',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EmailPreferencesRoute = EmailPreferencesRouteImport.update({
+  id: '/email-preferences',
+  path: '/email-preferences',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ManageRoute = ManageRouteImport.update({
@@ -67,6 +75,16 @@ const SupportRoute = SupportRouteImport.update({
   path: '/support',
   getParentRoute: () => rootRouteImport,
 } as any)
+const UnsubscribeRoute = UnsubscribeRouteImport.update({
+  id: '/unsubscribe',
+  path: '/unsubscribe',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthConfirmRoute = AuthConfirmRouteImport.update({
+  id: '/auth/confirm',
+  path: '/auth/confirm',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const CategorySlugRoute = CategorySlugRouteImport.update({
   id: '/category/$slug',
   path: '/category/$slug',
@@ -88,11 +106,14 @@ export interface FileRoutesByFullPath {
   '/admin': typeof AdminRoute
   '/cart': typeof CartRoute
   '/checkout': typeof CheckoutRoute
+  '/email-preferences': typeof EmailPreferencesRoute
   '/manage': typeof ManageRoute
   '/search': typeof SearchRoute
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
   '/support': typeof SupportRoute
+  '/unsubscribe': typeof UnsubscribeRoute
+  '/auth/confirm': typeof AuthConfirmRoute
   '/category/$slug': typeof CategorySlugRoute
   '/product/$id': typeof ProductIdRoute
   '/admin/product/$slug': typeof AdminProductSlugRoute
@@ -102,11 +123,14 @@ export interface FileRoutesByTo {
   '/admin': typeof AdminRoute
   '/cart': typeof CartRoute
   '/checkout': typeof CheckoutRoute
+  '/email-preferences': typeof EmailPreferencesRoute
   '/manage': typeof ManageRoute
   '/search': typeof SearchRoute
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
   '/support': typeof SupportRoute
+  '/unsubscribe': typeof UnsubscribeRoute
+  '/auth/confirm': typeof AuthConfirmRoute
   '/category/$slug': typeof CategorySlugRoute
   '/product/$id': typeof ProductIdRoute
   '/admin/product/$slug': typeof AdminProductSlugRoute
@@ -117,11 +141,14 @@ export interface FileRoutesById {
   '/admin': typeof AdminRoute
   '/cart': typeof CartRoute
   '/checkout': typeof CheckoutRoute
+  '/email-preferences': typeof EmailPreferencesRoute
   '/manage': typeof ManageRoute
   '/search': typeof SearchRoute
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
   '/support': typeof SupportRoute
+  '/unsubscribe': typeof UnsubscribeRoute
+  '/auth/confirm': typeof AuthConfirmRoute
   '/category/$slug': typeof CategorySlugRoute
   '/product/$id': typeof ProductIdRoute
   '/admin_/product/$slug': typeof AdminProductSlugRoute
@@ -133,11 +160,14 @@ export interface FileRouteTypes {
     | '/admin'
     | '/cart'
     | '/checkout'
+    | '/email-preferences'
     | '/manage'
     | '/search'
     | '/sign-in'
     | '/sign-up'
     | '/support'
+    | '/unsubscribe'
+    | '/auth/confirm'
     | '/category/$slug'
     | '/product/$id'
     | '/admin/product/$slug'
@@ -147,11 +177,14 @@ export interface FileRouteTypes {
     | '/admin'
     | '/cart'
     | '/checkout'
+    | '/email-preferences'
     | '/manage'
     | '/search'
     | '/sign-in'
     | '/sign-up'
     | '/support'
+    | '/unsubscribe'
+    | '/auth/confirm'
     | '/category/$slug'
     | '/product/$id'
     | '/admin/product/$slug'
@@ -161,11 +194,14 @@ export interface FileRouteTypes {
     | '/admin'
     | '/cart'
     | '/checkout'
+    | '/email-preferences'
     | '/manage'
     | '/search'
     | '/sign-in'
     | '/sign-up'
     | '/support'
+    | '/unsubscribe'
+    | '/auth/confirm'
     | '/category/$slug'
     | '/product/$id'
     | '/admin_/product/$slug'
@@ -176,11 +212,14 @@ export interface RootRouteChildren {
   AdminRoute: typeof AdminRoute
   CartRoute: typeof CartRoute
   CheckoutRoute: typeof CheckoutRoute
+  EmailPreferencesRoute: typeof EmailPreferencesRoute
   ManageRoute: typeof ManageRoute
   SearchRoute: typeof SearchRoute
   SignInRoute: typeof SignInRoute
   SignUpRoute: typeof SignUpRoute
   SupportRoute: typeof SupportRoute
+  UnsubscribeRoute: typeof UnsubscribeRoute
+  AuthConfirmRoute: typeof AuthConfirmRoute
   CategorySlugRoute: typeof CategorySlugRoute
   ProductIdRoute: typeof ProductIdRoute
   AdminProductSlugRoute: typeof AdminProductSlugRoute
@@ -214,6 +253,13 @@ declare module '@tanstack/react-router' {
       path: '/checkout'
       fullPath: '/checkout'
       preLoaderRoute: typeof CheckoutRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/email-preferences': {
+      id: '/email-preferences'
+      path: '/email-preferences'
+      fullPath: '/email-preferences'
+      preLoaderRoute: typeof EmailPreferencesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/manage': {
@@ -251,6 +297,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SupportRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/unsubscribe': {
+      id: '/unsubscribe'
+      path: '/unsubscribe'
+      fullPath: '/unsubscribe'
+      preLoaderRoute: typeof UnsubscribeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/auth/confirm': {
+      id: '/auth/confirm'
+      path: '/auth/confirm'
+      fullPath: '/auth/confirm'
+      preLoaderRoute: typeof AuthConfirmRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/category/$slug': {
       id: '/category/$slug'
       path: '/category/$slug'
@@ -280,11 +340,14 @@ const rootRouteChildren: RootRouteChildren = {
   AdminRoute: AdminRoute,
   CartRoute: CartRoute,
   CheckoutRoute: CheckoutRoute,
+  EmailPreferencesRoute: EmailPreferencesRoute,
   ManageRoute: ManageRoute,
   SearchRoute: SearchRoute,
   SignInRoute: SignInRoute,
   SignUpRoute: SignUpRoute,
   SupportRoute: SupportRoute,
+  UnsubscribeRoute: UnsubscribeRoute,
+  AuthConfirmRoute: AuthConfirmRoute,
   CategorySlugRoute: CategorySlugRoute,
   ProductIdRoute: ProductIdRoute,
   AdminProductSlugRoute: AdminProductSlugRoute,

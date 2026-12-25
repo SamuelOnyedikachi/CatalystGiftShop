@@ -8,6 +8,45 @@ export type Database = {
   };
   public: {
     Tables: {
+      email_campaigns: {
+        Row: {
+          id: string;
+          subject: string;
+          body: string;
+          status: "sending" | "sent" | "partial" | "failed";
+          recipient_count: number;
+          sent_count: number;
+          created_by: string | null;
+          created_at: string;
+          completed_at: string | null;
+          error_message: string | null;
+        };
+        Insert: {
+          id?: string;
+          subject: string;
+          body: string;
+          status?: "sending" | "sent" | "partial" | "failed";
+          recipient_count?: number;
+          sent_count?: number;
+          created_by?: string | null;
+          created_at?: string;
+          completed_at?: string | null;
+          error_message?: string | null;
+        };
+        Update: {
+          id?: string;
+          subject?: string;
+          body?: string;
+          status?: "sending" | "sent" | "partial" | "failed";
+          recipient_count?: number;
+          sent_count?: number;
+          created_by?: string | null;
+          created_at?: string;
+          completed_at?: string | null;
+          error_message?: string | null;
+        };
+        Relationships: [];
+      };
       categories: {
         Row: {
           image_url: string | null;
@@ -115,6 +154,9 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"];
           created_at: string;
           updated_at: string;
+          marketing_email_opt_in: boolean;
+          email_unsubscribe_token: string;
+          email_unsubscribed_at: string | null;
         };
         Insert: {
           id: string;
@@ -124,6 +166,9 @@ export type Database = {
           role?: Database["public"]["Enums"]["app_role"];
           created_at?: string;
           updated_at?: string;
+          marketing_email_opt_in?: boolean;
+          email_unsubscribe_token?: string;
+          email_unsubscribed_at?: string | null;
         };
         Update: {
           id?: string;
@@ -133,6 +178,9 @@ export type Database = {
           role?: Database["public"]["Enums"]["app_role"];
           created_at?: string;
           updated_at?: string;
+          marketing_email_opt_in?: boolean;
+          email_unsubscribe_token?: string;
+          email_unsubscribed_at?: string | null;
         };
         Relationships: [];
       };
@@ -146,6 +194,14 @@ export type Database = {
           _role: Database["public"]["Enums"]["app_role"];
           _user_id: string;
         };
+        Returns: boolean;
+      };
+      unsubscribe_from_marketing: {
+        Args: { _token: string };
+        Returns: boolean;
+      };
+      set_marketing_email_preference: {
+        Args: { _opt_in: boolean };
         Returns: boolean;
       };
     };

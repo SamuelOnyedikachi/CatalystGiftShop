@@ -31,6 +31,7 @@ import {
   RefreshCw,
   Search,
   Save,
+  Send,
   ShieldCheck,
   Trash2,
   UserCog,
@@ -43,6 +44,7 @@ type MessageRow = Tables<"support_messages">;
 type PaymentRow = Tables<"sales_payments">;
 type CategoryRow = Tables<"categories">;
 type PublicUserRow = Tables<"users">;
+type EmailCampaignRow = Tables<"email_campaigns">;
 type AdminTab =
   | "overview"
   | "sales"
@@ -50,6 +52,7 @@ type AdminTab =
   | "inventory"
   | "payments"
   | "inbox"
+  | "mailing"
   | "users"
   | "roles"
   | "team";
@@ -107,6 +110,12 @@ function AdminPage() {
   const [payments, setPayments] = useState<PaymentRow[]>([]);
   const [categories, setCategories] = useState<CategoryRow[]>([]);
   const [users, setUsers] = useState<PublicUserRow[]>([]);
+  const [campaigns, setCampaigns] = useState<EmailCampaignRow[]>([]);
+  const [campaignSubject, setCampaignSubject] = useState("");
+  const [campaignBody, setCampaignBody] = useState("");
+  const [campaignsLoading, setCampaignsLoading] = useState(false);
+  const [campaignSending, setCampaignSending] = useState(false);
+  const [campaignConfirmOpen, setCampaignConfirmOpen] = useState(false);
   const [usersLoading, setUsersLoading] = useState(false);
   const [userSearch, setUserSearch] = useState("");
   const [savingRoleFor, setSavingRoleFor] = useState<string>();
@@ -203,7 +212,7 @@ function AdminPage() {
     setError("");
     const { data, error: usersError } = await supabase
       .from("users")
-      .select("id,email,full_name,avatar_url,role,created_at,updated_at")
+      .select("id,email,full_name,avatar_url,role,created_at,updated_at,marketing_email_opt_in,email_unsubscribe_token,email_unsubscribed_at")
       .order("created_at", { ascending: false });
     if (usersError) {
       setError(`Could not load users: ${usersError.message}`);
@@ -213,9 +222,25 @@ function AdminPage() {
     setUsersLoading(false);
   }, []);
 
+  const refreshCampaigns = useCallback(async () => {
+    setCampaignsLoading(true);
+    const { data, error: campaignError } = await supabase
+      .from("email_campaigns")
+      .select("*")
+      .order("created_at", { ascending: false })
+      .limit(10);
+    if (campaignError) {
+      setError(`Could not load campaign history: ${campaignError.message}`);
+    } else {
+      setCampaigns(data ?? []);
+    }
+    setCampaignsLoading(false);
+  }, []);
+
   useEffect(() => {
-    if (isAdmin && tab === "users") void refreshUsers();
-  }, [isAdmin, refreshUsers, tab]);
+    if (isAdmin && (tab === "users" || tab === "mailing")) void refreshUsers();
+    if (isAdmin && tab === "mailing") void refreshCampaigns();
+  }, [isAdmin, refreshCampaigns, refreshUsers, tab]);
 
   const updateUserRole = async (user: PublicUserRow, role: PublicUserRow["role"]) => {
     if (role === user.role || !session) return;
@@ -487,6 +512,30 @@ function AdminPage() {
     setInvitingAdmin(false);
   };
 
+  const sendCampaign = async () => {
+    setCampaignSending(true);
+    setError("");
+    setNotice("");
+    const { data, error: functionError } = await supabase.functions.invoke("admin-mailing", {
+      body: { action: "send", subject: campaignSubject.trim(), body: campaignBody.trim() },
+    });
+    if (functionError || data?.error) {
+      const message = data?.error ?? functionError?.message ?? "The campaign could not be sent.";
+      if (Number(data?.sentCount) > 0) {
+        setNotice(`${message} ${data.sentCount} of ${data.recipientCount} emails were sent. Check campaign history before retrying.`);
+      } else {
+        setError(message);
+      }
+    } else {
+      setNotice(`Campaign sent to ${data?.sentCount ?? 0} opted-in customers.`);
+      setCampaignSubject("");
+      setCampaignBody("");
+    }
+    setCampaignConfirmOpen(false);
+    setCampaignSending(false);
+    await refreshCampaigns();
+  };
+
   if (authLoading)
     return <p className="px-5 py-12 text-center text-muted-foreground">Checking admin access…</p>;
   if (!session)
@@ -516,6 +565,9 @@ function AdminPage() {
     );
 
   const totalSales = payments.reduce((sum, payment) => sum + payment.amount_cents, 0) / 100;
+  const subscribedCustomers = users.filter(
+    (user) => user.marketing_email_opt_in && !user.email_unsubscribed_at && Boolean(user.email),
+  ).length;
   const newMessages = messages.filter((message) => message.status === "new").length;
   const monthlySales = Array.from({ length: 6 }, (_, index) => {
     const month = new Date();
@@ -547,6 +599,7 @@ function AdminPage() {
     },
     { key: "payments", label: "Payments", icon: CreditCard, count: payments.length },
     { key: "inbox", label: "Support inbox", icon: Mail, count: newMessages },
+    { key: "mailing", label: "Bulk mailing", icon: Send },
     { key: "users", label: "Users", icon: UserCog, count: users.length },
     { key: "roles", label: "Roles & permissions", icon: KeyRound },
     { key: "team", label: "Team access", icon: Users },
@@ -1384,6 +1437,116 @@ function AdminPage() {
               </section>
             )}
 
+            {tab === "mailing" && (
+              <section className="mt-6 space-y-5">
+                <div>
+                  <h2 className="font-display text-2xl font-semibold">Bulk mailing</h2>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    Prepare store updates and seasonal offers for customers who chose to receive marketing emails.
+                  </p>
+                </div>
+                <div className="grid gap-3 sm:grid-cols-3">
+                  {[
+                    ["Subscribed customers", usersLoading ? "…" : String(subscribedCustomers)],
+                    ["All accounts", usersLoading ? "…" : String(users.length)],
+                    ["Campaigns sent", String(campaigns.filter((campaign) => campaign.status === "sent").length)],
+                  ].map(([label, value]) => (
+                    <article key={label} className="rounded-2xl border border-border/70 bg-card p-4 shadow-soft">
+                      <p className="text-sm text-muted-foreground">{label}</p>
+                      <p className="mt-1 font-display text-2xl font-semibold">{value}</p>
+                    </article>
+                  ))}
+                </div>
+
+                <form
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    setError("");
+                    if (usersLoading) {
+                      setError("Wait for the mailing audience to finish loading.");
+                    } else if (subscribedCustomers === 0) {
+                      setError("There are no subscribed customers yet. Customers can opt in when creating an account.");
+                    } else {
+                      setCampaignConfirmOpen(true);
+                    }
+                  }}
+                  className="grid gap-5 rounded-2xl border border-border/70 bg-card p-4 shadow-soft sm:p-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(18rem,0.9fr)]"
+                >
+                  <div className="space-y-4">
+                    <div>
+                      <h3 className="font-display text-xl font-semibold">Compose campaign</h3>
+                      <p className="mt-1 text-sm text-muted-foreground">
+                        Sending is limited to customers with an active email opt-in. Every message includes an unsubscribe link.
+                      </p>
+                    </div>
+                    <label className="block space-y-1.5 text-sm font-medium">
+                      Subject
+                      <Input required minLength={3} maxLength={160} value={campaignSubject} onChange={(event) => setCampaignSubject(event.target.value)} placeholder="A thoughtful gift for the season" className="bg-background" />
+                    </label>
+                    <label className="block space-y-1.5 text-sm font-medium">
+                      Message
+                      <Textarea required minLength={10} maxLength={8000} rows={11} value={campaignBody} onChange={(event) => setCampaignBody(event.target.value)} placeholder="Write your store update or seasonal offer…" className="bg-background" />
+                      <span className="block text-xs font-normal text-muted-foreground">Plain text; line breaks are kept in the email.</span>
+                    </label>
+                    <div className="flex flex-wrap items-center gap-3">
+                      <Button type="submit" disabled={usersLoading || !campaignSubject.trim() || campaignBody.trim().length < 10 || subscribedCustomers === 0} className="gap-2 rounded-full">
+                        <Send className="h-4 w-4" /> Review campaign · {subscribedCustomers} recipients
+                      </Button>
+                      <Button type="button" variant="outline" size="sm" onClick={() => { setCampaignSubject(""); setCampaignBody(""); }} disabled={!campaignSubject && !campaignBody}>
+                        Clear draft
+                      </Button>
+                    </div>
+                  </div>
+                  <aside className="min-w-0 rounded-2xl border bg-muted/25 p-4 sm:p-5">
+                    <p className="text-xs font-semibold uppercase tracking-[0.14em] text-gold">Email preview</p>
+                    <article className="mt-3 rounded-xl border bg-card p-4 shadow-sm">
+                      <p className="text-[11px] text-muted-foreground">Catalyst Gift Shop · To opted-in customers</p>
+                      <h4 className="mt-3 break-words font-semibold">{campaignSubject || "Your campaign subject"}</h4>
+                      <div className="mt-3 min-h-36 whitespace-pre-wrap break-words text-sm leading-relaxed text-muted-foreground">
+                        {campaignBody || "Your campaign message preview will appear here."}
+                      </div>
+                      <p className="mt-5 border-t pt-3 text-xs text-muted-foreground">You received this because you opted in. Unsubscribe link included.</p>
+                    </article>
+                    <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
+                      If the count is zero, existing accounts remain unsubscribed until they opt in. No email is sent from this preview.
+                    </p>
+                  </aside>
+                </form>
+
+                <section className="overflow-hidden rounded-2xl border border-border/70 bg-card shadow-soft">
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-b p-4 sm:p-5">
+                    <div>
+                      <h3 className="font-display text-xl font-semibold">Campaign history</h3>
+                      <p className="mt-1 text-sm text-muted-foreground">The latest 10 send attempts.</p>
+                    </div>
+                    <Button variant="outline" size="sm" onClick={() => void refreshCampaigns()} disabled={campaignsLoading} className="gap-2">
+                      <RefreshCw className="h-4 w-4" /> Refresh
+                    </Button>
+                  </div>
+                  {campaignsLoading ? (
+                    <p className="p-7 text-center text-sm text-muted-foreground">Loading campaigns…</p>
+                  ) : campaigns.length ? (
+                    <ul className="divide-y">
+                      {campaigns.map((campaign) => (
+                        <li key={campaign.id} className="flex min-w-0 flex-col gap-2 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+                          <div className="min-w-0">
+                            <p className="break-words font-medium">{campaign.subject}</p>
+                            <p className="mt-1 text-xs text-muted-foreground">{formatDate(campaign.created_at)}</p>
+                          </div>
+                          <div className="flex items-center gap-3 text-sm">
+                            <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${campaign.status === "sent" ? "bg-success/10 text-success" : campaign.status === "failed" ? "bg-destructive/10 text-destructive" : "bg-gold/10 text-gold"}`}>{campaign.status}</span>
+                            <span className="text-muted-foreground">{campaign.sent_count} / {campaign.recipient_count} sent</span>
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="p-7 text-center text-sm text-muted-foreground">No campaigns have been sent yet.</p>
+                  )}
+                </section>
+              </section>
+            )}
+
             {tab === "users" && (
               <section className="mt-6 space-y-5">
                 <div className="flex flex-wrap items-end justify-between gap-3">
@@ -1665,6 +1828,31 @@ function AdminPage() {
               }}
             >
               {deletingSlug ? "Deleting…" : "Confirm delete"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+      <AlertDialog open={campaignConfirmOpen} onOpenChange={(open) => !campaignSending && setCampaignConfirmOpen(open)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Send this campaign?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will email “{campaignSubject.trim()}” to {subscribedCustomers} customers who opted in. The send cannot be recalled.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <div className="max-h-48 overflow-y-auto rounded-xl border bg-muted/30 p-3 text-sm leading-relaxed text-muted-foreground">
+            {campaignBody}
+          </div>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={campaignSending}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={campaignSending}
+              onClick={(event) => {
+                event.preventDefault();
+                void sendCampaign();
+              }}
+            >
+              {campaignSending ? "Sending…" : "Confirm and send"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

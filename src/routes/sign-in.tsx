@@ -75,6 +75,9 @@ function SignInPage() {
                 <Link to="/admin">Open admin dashboard</Link>
               </Button>
             )}
+            <Button asChild variant="outline" className="w-full rounded-full">
+              <Link to="/email-preferences">Email preferences</Link>
+            </Button>
             <Button variant="outline" className="w-full rounded-full" onClick={signOut}>
               Sign out
             </Button>
