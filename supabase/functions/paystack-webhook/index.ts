@@ -1,5 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { verifyPaystackSignature } from "../_shared/paystack-signature.ts";
+import { escapeHtml, sendResendMessage } from "../_shared/resend.ts";
 
 const json = (body: Record<string, unknown>, status: number) =>
   new Response(JSON.stringify(body), {
@@ -96,6 +97,69 @@ Deno.serve(async (request) => {
   if (error) {
     console.error("Could not record a verified Paystack transaction:", error.message);
     return json({ error: "Could not record transaction" }, 500);
+  }
+
+  // A signed Paystack event is the source of truth. The durable outbox and provider
+  // idempotency key prevent duplicate receipts when Paystack retries a webhook.
+  const resendKey = Deno.env.get("RESEND_API_KEY");
+  const from = Deno.env.get("RESEND_FROM_EMAIL");
+  if (email && resendKey && from) {
+    const eventKey = `payment_receipt:${reference}`;
+    const amountLabel = new Intl.NumberFormat("en-NG", {
+      style: "currency",
+      currency: "NGN",
+    }).format(amount / 100);
+    const paidDate = new Intl.DateTimeFormat("en-NG", {
+      dateStyle: "medium",
+      timeStyle: "short",
+      timeZone: "Africa/Lagos",
+    }).format(new Date(paidAt));
+    const text = [
+      "We received your payment to Catalyst Gift Shop.",
+      `Amount: ${amountLabel}`,
+      `Reference: ${reference}`,
+      `Date: ${paidDate}`,
+      "For help, reply to this email.",
+    ].join("\n");
+    const html = `<div style="margin:0 auto;max-width:600px;font-family:Arial,sans-serif;color:#171923;line-height:1.65"><p>We received your payment to Catalyst Gift Shop.</p><p><strong>Amount:</strong> ${escapeHtml(amountLabel)}<br><strong>Reference:</strong> ${escapeHtml(reference)}<br><strong>Date:</strong> ${escapeHtml(paidDate)}</p><p>If you have a question, reply to this email.</p></div>`;
+    const { data: claimed, error: claimError } = await supabase.rpc("claim_transactional_email", {
+      _event_key: eventKey,
+      _event_type: "payment_receipt",
+      _recipient_email: email,
+      _payload: { reference, amount, currency, paidAt },
+    });
+    if (claimError) {
+      console.error("Could not queue payment receipt:", claimError.message);
+    } else if (claimed?.length) {
+      try {
+        await sendResendMessage(resendKey, from, {
+          to: email,
+          subject: "Payment received — Catalyst Gift Shop",
+          text,
+          html,
+          idempotencyKey: `catalyst-${eventKey}`,
+        });
+        await supabase.rpc("finish_transactional_email", {
+          _event_key: eventKey,
+          _success: true,
+          _error: null,
+        });
+      } catch (sendError) {
+        const message = sendError instanceof Error ? sendError.message : "Resend could not send the receipt.";
+        await supabase.rpc("finish_transactional_email", {
+          _event_key: eventKey,
+          _success: false,
+          _error: message,
+        });
+        // Returning an error asks Paystack to retry. Resend's stable idempotency key
+        // prevents duplicate receipts if the provider accepted a message before timing out.
+        console.error("Payment receipt delivery failed and is queued for retry:", message);
+        return json({ error: "Payment was recorded; receipt email will retry." }, 503);
+      }
+    }
+  } else if (email) {
+    console.error("Payment receipt not sent: Resend secrets are not configured.");
+    return json({ error: "Payment was recorded; receipt email is not configured." }, 503);
   }
   return json({ received: true }, 200);
 });

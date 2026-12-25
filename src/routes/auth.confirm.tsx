@@ -50,6 +50,14 @@ function ConfirmEmailPage() {
         return;
       }
 
+      if (type === "signup") {
+        void supabase.functions
+          .invoke("account-notifications", { body: { event: "welcome" } })
+          .then(({ error: notificationError }) => {
+            if (notificationError) console.warn("Could not send welcome email.", notificationError);
+          });
+      }
+
       setState("success");
       window.history.replaceState({}, "", "/auth/confirm");
     };

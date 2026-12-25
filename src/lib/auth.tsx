@@ -55,8 +55,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setLoading(false);
       });
 
-    const { data } = supabase.auth.onAuthStateChange((_event, nextSession) => {
-      setTimeout(() => void loadSession(nextSession), 0);
+    const { data } = supabase.auth.onAuthStateChange((event, nextSession) => {
+      setTimeout(() => {
+        void loadSession(nextSession);
+        if (event !== "SIGNED_IN" || !nextSession) return;
+        const createdAt = Date.parse(nextSession.user.created_at);
+        const isNewAccount = Number.isFinite(createdAt) && Date.now() - createdAt < 10 * 60 * 1000;
+        void supabase.functions
+          .invoke("account-notifications", {
+            body: { event: isNewAccount ? "welcome" : "sign_in_notice" },
+          })
+          .then(({ error: notificationError }) => {
+            if (notificationError) console.warn("Could not send account notification.", notificationError);
+          });
+      }, 0);
     });
     return () => {
       active = false;

@@ -2,3 +2,6 @@ project_id = "zciljjzmjpbazozqkljy"
 
 [functions.marketing-unsubscribe]
 verify_jwt = false
+
+[functions.account-notifications]
+verify_jwt = true

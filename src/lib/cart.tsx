@@ -1,5 +1,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { lineKey } from "@/lib/options";
+import { useAuth } from "@/lib/use-auth";
+import { supabase } from "@/integrations/supabase/client";
 
 export type Line = { key: string; id: string; qty: number; size?: string | undefined; photos?: string[] | undefined };
 type Opts = { size?: string | undefined; photos?: string[] | undefined };
@@ -17,6 +19,7 @@ const KEY = "catalyst-cart";
 
 // Cart stores only product ids, chosen options and quantities; prices always come from the server.
 export function CartProvider({ children }: { children: ReactNode }) {
+  const { session } = useAuth();
   const [lines, setLines] = useState<Line[]>([]);
   const [loaded, setLoaded] = useState(false);
 
@@ -33,12 +36,20 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
   const setQty = (key: string, qty: number) =>
     setLines((ls) => (qty <= 0 ? ls.filter((l) => l.key !== key) : ls.map((l) => (l.key === key ? { ...l, qty: Math.min(qty, 20) } : l))));
-  const add = (id: string, qty = 1, opts: Opts = {}) =>
+  const add = (id: string, qty = 1, opts: Opts = {}) => {
     setLines((ls) => {
       const key = lineKey(id, opts.size, opts.photos);
       const ex = ls.find((l) => l.key === key);
       return ex ? ls.map((l) => (l.key === key ? { ...l, qty: Math.min(l.qty + qty, 20) } : l)) : [...ls, { key, id, qty, ...opts }];
     });
+    if (session) {
+      void supabase.functions
+        .invoke("account-notifications", { body: { event: "cart_added" } })
+        .then(({ error }) => {
+          if (error) console.warn("Could not send cart notification.", error);
+        });
+    }
+  };
   const remove = (key: string) => setLines((ls) => ls.filter((l) => l.key !== key));
   const clear = () => setLines([]);
   const count = lines.reduce((s, l) => s + l.qty, 0);

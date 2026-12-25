@@ -15,6 +15,7 @@ import { Route as CartRouteImport } from './routes/cart'
 import { Route as CheckoutRouteImport } from './routes/checkout'
 import { Route as EmailPreferencesRouteImport } from './routes/email-preferences'
 import { Route as ManageRouteImport } from './routes/manage'
+import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as SearchRouteImport } from './routes/search'
 import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as SignUpRouteImport } from './routes/sign-up'
@@ -53,6 +54,11 @@ const EmailPreferencesRoute = EmailPreferencesRouteImport.update({
 const ManageRoute = ManageRouteImport.update({
   id: '/manage',
   path: '/manage',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ResetPasswordRoute = ResetPasswordRouteImport.update({
+  id: '/reset-password',
+  path: '/reset-password',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SearchRoute = SearchRouteImport.update({
@@ -108,6 +114,7 @@ export interface FileRoutesByFullPath {
   '/checkout': typeof CheckoutRoute
   '/email-preferences': typeof EmailPreferencesRoute
   '/manage': typeof ManageRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/search': typeof SearchRoute
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
@@ -125,6 +132,7 @@ export interface FileRoutesByTo {
   '/checkout': typeof CheckoutRoute
   '/email-preferences': typeof EmailPreferencesRoute
   '/manage': typeof ManageRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/search': typeof SearchRoute
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
@@ -143,6 +151,7 @@ export interface FileRoutesById {
   '/checkout': typeof CheckoutRoute
   '/email-preferences': typeof EmailPreferencesRoute
   '/manage': typeof ManageRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/search': typeof SearchRoute
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
@@ -162,6 +171,7 @@ export interface FileRouteTypes {
     | '/checkout'
     | '/email-preferences'
     | '/manage'
+    | '/reset-password'
     | '/search'
     | '/sign-in'
     | '/sign-up'
@@ -179,6 +189,7 @@ export interface FileRouteTypes {
     | '/checkout'
     | '/email-preferences'
     | '/manage'
+    | '/reset-password'
     | '/search'
     | '/sign-in'
     | '/sign-up'
@@ -196,6 +207,7 @@ export interface FileRouteTypes {
     | '/checkout'
     | '/email-preferences'
     | '/manage'
+    | '/reset-password'
     | '/search'
     | '/sign-in'
     | '/sign-up'
@@ -214,6 +226,7 @@ export interface RootRouteChildren {
   CheckoutRoute: typeof CheckoutRoute
   EmailPreferencesRoute: typeof EmailPreferencesRoute
   ManageRoute: typeof ManageRoute
+  ResetPasswordRoute: typeof ResetPasswordRoute
   SearchRoute: typeof SearchRoute
   SignInRoute: typeof SignInRoute
   SignUpRoute: typeof SignUpRoute
@@ -267,6 +280,13 @@ declare module '@tanstack/react-router' {
       path: '/manage'
       fullPath: '/manage'
       preLoaderRoute: typeof ManageRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/reset-password': {
+      id: '/reset-password'
+      path: '/reset-password'
+      fullPath: '/reset-password'
+      preLoaderRoute: typeof ResetPasswordRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/search': {
@@ -342,6 +362,7 @@ const rootRouteChildren: RootRouteChildren = {
   CheckoutRoute: CheckoutRoute,
   EmailPreferencesRoute: EmailPreferencesRoute,
   ManageRoute: ManageRoute,
+  ResetPasswordRoute: ResetPasswordRoute,
   SearchRoute: SearchRoute,
   SignInRoute: SignInRoute,
   SignUpRoute: SignUpRoute,

@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { useRef } from "react";
 import { Search, ArrowRight, Star, Grid2X2 } from "lucide-react";
 import { catalogQuery } from "@/lib/catalog.functions";
 import { ProductCard } from "@/components/shop";
@@ -30,7 +30,6 @@ export const Route = createFileRoute("/")({
 
 export function Index() {
   const { data } = useSuspenseQuery(catalogQuery);
-  const [categoryPage, setCategoryPage] = useState(0);
   const categoryRailRef = useRef<HTMLDivElement>(null);
 
   return (
@@ -56,49 +55,25 @@ export function Index() {
         </div>
       </section>
 
-      {/* 2. Swipeable category carousel */}
+      {/* 2. Category navigation: swipe on phones, balanced grid on larger screens */}
       <section className="space-y-3 px-4 sm:px-6 lg:px-8 sm:space-y-4">
         <div className="flex items-end justify-between gap-3 border-b border-slate-100 pb-3">
           <h2 className="font-display text-xl font-semibold text-foreground sm:text-2xl">Shop by category</h2>
-          <span className="pb-1 text-xs text-muted-foreground">Swipe to explore</span>
-        </div>
-
-        <div className="flex min-h-3 items-center justify-center gap-2" aria-label="Category carousel pages">
-          {Array.from({ length: 5 }, (_, page) => (
-            <button
-              key={page}
-              type="button"
-              aria-label={`Show category page ${page + 1}`}
-              aria-current={categoryPage === page ? "page" : undefined}
-              onClick={() => {
-                const rail = categoryRailRef.current;
-                if (!rail) return;
-                const maxScroll = rail.scrollWidth - rail.clientWidth;
-                rail.scrollTo({ left: (maxScroll * page) / 4, behavior: "smooth" });
-                setCategoryPage(page);
-              }}
-              className={`h-2 rounded-full transition-all ${categoryPage === page ? "w-7 bg-slate-950" : "w-2 bg-slate-300 hover:bg-slate-400"}`}
-            />
-          ))}
+          <span className="pb-1 text-xs text-muted-foreground lg:hidden">Swipe to explore</span>
         </div>
 
         <div
           ref={categoryRailRef}
-          onScroll={(event) => {
-            const rail = event.currentTarget;
-            const maxScroll = rail.scrollWidth - rail.clientWidth;
-            if (maxScroll > 0) setCategoryPage(Math.round((rail.scrollLeft / maxScroll) * 4));
-          }}
-          className="flex snap-x snap-mandatory items-start gap-2.5 overflow-x-auto px-1 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:gap-3"
+          className="flex snap-x snap-mandatory items-start gap-2.5 overflow-x-auto px-1 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:gap-4 lg:grid lg:grid-cols-[repeat(auto-fit,minmax(6.5rem,1fr))] lg:gap-x-5 lg:gap-y-4 lg:overflow-visible lg:px-0"
         >
           {data.categories.map((c) => (
             <Link
               key={c.slug}
               to="/category/$slug"
               params={{ slug: c.slug }}
-              className="group flex w-20 shrink-0 snap-start flex-col items-center gap-1.5 text-center"
+              className="group flex w-[4.75rem] shrink-0 snap-start flex-col items-center gap-1.5 text-center sm:w-20 lg:w-auto"
             >
-              <div className="relative grid aspect-square w-16 place-items-center overflow-hidden rounded-full bg-amber-100 ring-1 ring-amber-200 transition-all group-hover:scale-[1.04] group-hover:ring-gold sm:w-20">
+                <div className="relative grid aspect-square w-16 place-items-center overflow-hidden rounded-full bg-amber-100 ring-1 ring-amber-200 transition-all group-hover:scale-[1.04] group-hover:ring-gold sm:w-[4.5rem] lg:w-16">
                 <img
                   src={c.image}
                   alt={c.name}
@@ -113,9 +88,9 @@ export function Index() {
           ))}
           <Link
             to="/search"
-              className="group flex w-20 shrink-0 snap-start flex-col items-center gap-1.5 text-center"
+            className="group flex w-[4.75rem] shrink-0 snap-start flex-col items-center gap-1.5 text-center sm:w-20 lg:w-auto"
           >
-            <span className="grid aspect-square w-16 place-items-center rounded-full bg-[#fff7e9] text-slate-950 transition-colors group-hover:bg-amber-100 sm:w-20">
+            <span className="grid aspect-square w-16 place-items-center rounded-full bg-[#fff7e9] text-slate-950 transition-colors group-hover:bg-amber-100 sm:w-[4.5rem] lg:w-16">
               <Grid2X2 className="h-6 w-6 stroke-[2.5]" />
             </span>
             <span className="text-xs font-medium leading-tight text-foreground sm:text-sm">See all</span>

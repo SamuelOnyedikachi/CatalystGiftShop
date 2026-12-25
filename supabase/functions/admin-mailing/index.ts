@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { escapeHtml, sendResendMessage } from "../_shared/resend.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -74,8 +75,58 @@ Deno.serve(async (request) => {
   if (typeof input !== "object" || input === null || !("action" in input) || typeof input.action !== "string") {
     return json({ error: "Choose a campaign action." }, 400);
   }
-  if (input.action !== "preview" && input.action !== "send") {
+  if (input.action !== "preview" && input.action !== "send" && input.action !== "test" && input.action !== "product_announcement") {
     return json({ error: "Unknown campaign action." }, 400);
+  }
+
+  let subject = "";
+  let body = "";
+  let campaignKey: string | null = null;
+  if (input.action === "product_announcement") {
+    if (!("productSlug" in input) || typeof input.productSlug !== "string" || input.productSlug.length > 180) {
+      return json({ error: "Choose a product to announce." }, 400);
+    }
+    const { data: product, error: productError } = await supabase
+      .from("products")
+      .select("slug,name,description,hidden")
+      .eq("slug", input.productSlug)
+      .maybeSingle();
+    if (productError) return json({ error: "Could not load the new product." }, 500);
+    if (!product || product.hidden) return json({ error: "That product is not published." }, 404);
+    const productUrl = new URL(`/product/${encodeURIComponent(product.slug)}`, Deno.env.get("APP_URL") ?? "https://www.catalystgiftshop.online");
+    campaignKey = `product:${product.slug}`;
+    subject = `New gift at Catalyst: ${product.name}`.slice(0, 160);
+    body = `A new gift has arrived at Catalyst Gift Shop.\n\n${product.name}\n${product.description.slice(0, 5000)}\n\nExplore it here: ${productUrl.toString()}`;
+  } else if (input.action !== "preview") {
+    if (!("subject" in input) || typeof input.subject !== "string" || !("body" in input) || typeof input.body !== "string") {
+      return json({ error: "Enter a subject and message." }, 400);
+    }
+    subject = input.subject.trim();
+    body = input.body.trim();
+  }
+  if (input.action !== "preview" && (subject.length < 3 || subject.length > 160 || body.length < 10 || body.length > 8000)) {
+    return json({ error: "Use a subject of 3–160 characters and a message of 10–8,000 characters." }, 400);
+  }
+
+  if (input.action === "test") {
+    const recipient = authData.user.email?.trim().toLowerCase();
+    const resendKey = Deno.env.get("RESEND_API_KEY");
+    const from = Deno.env.get("RESEND_FROM_EMAIL");
+    if (!recipient || !resendKey || !from) return json({ error: "A signed-in admin email and Resend configuration are required for a test." }, 503);
+    const safeBody = escapeHtml(body).replace(/\r?\n/g, "<br>");
+    try {
+      await sendResendMessage(resendKey, from, {
+        to: recipient,
+        subject: `[TEST] ${subject}`,
+        text: `This is a private test of your Catalyst Gift Shop campaign.\n\n${body}`,
+        html: `<div style="margin:0 auto;max-width:600px;font-family:Arial,sans-serif;color:#171923;line-height:1.65"><p style="padding:10px 14px;background:#fff5d8;border-radius:8px"><strong>Private campaign test</strong> · sent only to the signed-in admin.</p><div>${safeBody}</div></div>`,
+        idempotencyKey: `catalyst-campaign-test-${crypto.randomUUID()}`,
+      });
+      return json({ sent: true, testEmail: recipient });
+    } catch (error) {
+      console.error("Private campaign test failed:", error instanceof Error ? error.message : "Resend error");
+      return json({ error: "The campaign test could not be sent. Check Resend configuration and logs." }, 502);
+    }
   }
 
   const { data: rows, error: recipientsError } = await supabase
@@ -99,15 +150,27 @@ Deno.serve(async (request) => {
     return true;
   });
   if (input.action === "preview") return json({ recipientCount: recipients.length });
-  if (recipients.length === 0) return json({ error: "There are no subscribed customers to email yet. Customers must opt in first." }, 409);
-
-  if (!("subject" in input) || typeof input.subject !== "string" || !("body" in input) || typeof input.body !== "string") {
-    return json({ error: "Enter a subject and message." }, 400);
+  if (recipients.length === 0) {
+    if (input.action === "product_announcement") return json({ recipientCount: 0, sentCount: 0, reason: "no_opted_in_recipients" });
+    return json({ error: "There are no subscribed customers to email yet. Customers must opt in first." }, 409);
   }
-  const subject = input.subject.trim();
-  const body = input.body.trim();
-  if (subject.length < 3 || subject.length > 160 || body.length < 10 || body.length > 8000) {
-    return json({ error: "Use a subject of 3–160 characters and a message of 10–8,000 characters." }, 400);
+
+  if (campaignKey) {
+    const { data: existingCampaign, error: existingError } = await supabase
+      .from("email_campaigns")
+      .select("id,status,sent_count,recipient_count")
+      .eq("campaign_key", campaignKey)
+      .maybeSingle();
+    if (existingError) return json({ error: "Could not check whether this product was already announced." }, 500);
+    if (existingCampaign) {
+      return json({
+        campaignId: existingCampaign.id,
+        recipientCount: existingCampaign.recipient_count,
+        sentCount: existingCampaign.sent_count,
+        alreadyAnnounced: existingCampaign.status === "sent",
+        error: existingCampaign.status === "sent" ? undefined : "A previous announcement attempt exists. Check campaign history before retrying.",
+      }, existingCampaign.status === "sent" ? 200 : 409);
+    }
   }
 
   const resendKey = Deno.env.get("RESEND_API_KEY");
@@ -126,7 +189,7 @@ Deno.serve(async (request) => {
 
   const { data: campaign, error: campaignError } = await supabase
     .from("email_campaigns")
-    .insert({ subject, body, recipient_count: recipients.length, created_by: userId, status: "sending" })
+    .insert({ subject, body, recipient_count: recipients.length, created_by: userId, status: "sending", campaign_key: campaignKey })
     .select("id")
     .single();
   if (campaignError || !campaign) {

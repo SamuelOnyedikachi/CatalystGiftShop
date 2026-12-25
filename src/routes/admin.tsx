@@ -447,6 +447,16 @@ function AdminPage() {
     setDraft(emptyDraft);
     await refreshData();
     await queryClient.invalidateQueries({ queryKey: ["catalog"] });
+    const { data: announcement, error: announcementError } = await supabase.functions.invoke("admin-mailing", {
+      body: { action: "product_announcement", productSlug: slug },
+    });
+    if (announcementError || announcement?.error) {
+      setNotice("Product added. Its announcement could not be sent; check campaign history before retrying.");
+    } else if (announcement?.recipientCount === 0) {
+      setNotice("Product added. No announcement was sent because there are no opted-in customers yet.");
+    } else {
+      setNotice(`Product added. Its announcement was sent to ${announcement?.sentCount ?? 0} opted-in customers.`);
+    }
     setSaving(false);
   };
 
@@ -534,6 +544,21 @@ function AdminPage() {
     setCampaignConfirmOpen(false);
     setCampaignSending(false);
     await refreshCampaigns();
+  };
+
+  const sendTestCampaign = async () => {
+    setCampaignSending(true);
+    setError("");
+    setNotice("");
+    const { data, error: functionError } = await supabase.functions.invoke("admin-mailing", {
+      body: { action: "test", subject: campaignSubject.trim(), body: campaignBody.trim() },
+    });
+    if (functionError || data?.error) {
+      setError(data?.error ?? functionError?.message ?? "The campaign test could not be sent.");
+    } else {
+      setNotice(`Private test sent to ${data.testEmail}. Only your admin inbox received it.`);
+    }
+    setCampaignSending(false);
   };
 
   if (authLoading)
@@ -1492,6 +1517,9 @@ function AdminPage() {
                       <Button type="submit" disabled={usersLoading || !campaignSubject.trim() || campaignBody.trim().length < 10 || subscribedCustomers === 0} className="gap-2 rounded-full">
                         <Send className="h-4 w-4" /> Review campaign · {subscribedCustomers} recipients
                       </Button>
+                      <Button type="button" variant="outline" disabled={campaignSending || !campaignSubject.trim() || campaignBody.trim().length < 10} onClick={() => void sendTestCampaign()} className="gap-2 rounded-full">
+                        <Send className="h-4 w-4" /> {campaignSending ? "Sending…" : "Send test to me"}
+                      </Button>
                       <Button type="button" variant="outline" size="sm" onClick={() => { setCampaignSubject(""); setCampaignBody(""); }} disabled={!campaignSubject && !campaignBody}>
                         Clear draft
                       </Button>
@@ -1508,7 +1536,7 @@ function AdminPage() {
                       <p className="mt-5 border-t pt-3 text-xs text-muted-foreground">You received this because you opted in. Unsubscribe link included.</p>
                     </article>
                     <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
-                      If the count is zero, existing accounts remain unsubscribed until they opt in. No email is sent from this preview.
+                      A test goes only to the signed-in admin. A campaign goes only to opted-in accounts. No email is sent from this preview.
                     </p>
                   </aside>
                 </form>

@@ -135,6 +135,11 @@ function SignInPage() {
                   </button>
                 </span>
               </label>
+              <div className="-mt-2 text-right">
+                <Link to="/reset-password" className="text-xs font-medium text-muted-foreground underline underline-offset-4 hover:text-foreground">
+                  Forgot password?
+                </Link>
+              </div>
               {(error || authError) && (
                 <p role="alert" className="text-sm text-destructive">
                   {error || authError}
