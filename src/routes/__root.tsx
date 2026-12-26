@@ -20,7 +20,7 @@ import { AppShell } from "@/components/shop";
 import { Button } from "@/components/ui/button";
 import { recoverPage } from "@/lib/page-recovery";
 import { MarketProvider } from "@/lib/market";
-import { canonicalUrl, SITE_URL } from "@/lib/seo";
+import { canonicalUrl, SITE_URL, STORE_DESCRIPTION } from "@/lib/seo";
 import brandLogo from "@/assets/catalyst-logo.png";
 
 function NotFoundComponent() {
@@ -57,7 +57,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
       { title: "Catalyst Gift Shop | Thoughtful Gifts Delivered Worldwide" },
-      { name: "description", content: "Shop beautiful flowers, gift boxes, cakes, jewellery and thoughtful presents, carefully wrapped and delivered across Nigeria and worldwide." },
+      { name: "description", content: STORE_DESCRIPTION },
       { name: "robots", content: "index,follow,max-image-preview:large" },
       { property: "og:site_name", content: "Catalyst Gift Shop" },
       { property: "og:url", content: canonicalUrl("/") },
@@ -100,6 +100,7 @@ function RootComponent() {
         name: "Catalyst Gift Shop",
         url: SITE_URL,
         logo: canonicalUrl(brandLogo),
+        description: STORE_DESCRIPTION,
       },
       {
         "@type": "WebSite",
@@ -107,6 +108,7 @@ function RootComponent() {
         name: "Catalyst Gift Shop",
         url: SITE_URL,
         publisher: { "@id": `${SITE_URL}/#organization` },
+        description: STORE_DESCRIPTION,
         inLanguage: "en",
       },
     ],

@@ -4,22 +4,22 @@ import { useRef } from "react";
 import { Search, ArrowRight, Star, Grid2X2 } from "lucide-react";
 import { catalogQuery } from "@/lib/catalog.functions";
 import { ProductCard } from "@/components/shop";
-import { canonicalUrl } from "@/lib/seo";
+import { canonicalUrl, STORE_DESCRIPTION } from "@/lib/seo";
 import flowers from "@/assets/flowers.jpg";
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
       { title: "Catalyst Gift Shop | Flowers, Gift Boxes & Worldwide Delivery" },
-      { name: "description", content: "Send flowers, cakes, gift boxes and thoughtful presents with Catalyst Gift Shop. Beautifully wrapped and delivered across Nigeria and worldwide." },
+      { name: "description", content: STORE_DESCRIPTION },
       { property: "og:title", content: "Catalyst Gift Shop | Thoughtful Gifts Delivered Worldwide" },
-      { property: "og:description", content: "Shop beautiful flowers, curated gift boxes, cakes and thoughtful presents, carefully wrapped for delivery across Nigeria and worldwide." },
+      { property: "og:description", content: STORE_DESCRIPTION },
       { property: "og:url", content: canonicalUrl("/") },
       { property: "og:type", content: "website" },
       { property: "og:image", content: canonicalUrl(flowers) },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:title", content: "Catalyst Gift Shop | Thoughtful Gifts Delivered Worldwide" },
-      { name: "twitter:description", content: "Shop beautiful flowers, curated gift boxes, cakes and thoughtful presents, carefully wrapped for delivery worldwide." },
+      { name: "twitter:description", content: STORE_DESCRIPTION },
       { name: "twitter:image", content: canonicalUrl(flowers) },
     ],
     links: [{ rel: "canonical", href: canonicalUrl("/") }],
